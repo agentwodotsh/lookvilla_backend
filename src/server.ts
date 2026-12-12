@@ -6,6 +6,20 @@ import fastifyStatic from '@fastify/static';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// Load .env automatically when running directly with Node / PM2 (without Docker)
+const envFile = path.resolve(process.cwd(), '.env');
+if (fs.existsSync(envFile)) {
+  for (const line of fs.readFileSync(envFile, 'utf-8').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq === -1) continue;
+    const key = trimmed.slice(0, eq).trim();
+    const val = trimmed.slice(eq + 1).trim().replace(/^['"]|['"]$/g, '');
+    if (key && process.env[key] === undefined) process.env[key] = val;
+  }
+}
 import { initDb, query } from './db.js';
 import { hashPassword, requireAdmin, signToken, verifyPassword, verifyToken } from './auth.js';
 import { extractImagesFromZip, getUploadsDir, processImageBuffer, removeUploadedFile } from './media.js';
