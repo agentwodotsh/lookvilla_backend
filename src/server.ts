@@ -22,7 +22,14 @@ if (fs.existsSync(envFile)) {
 }
 import { initDb, query } from './db.js';
 import { hashPassword, requireAdmin, signToken, verifyPassword, verifyToken } from './auth.js';
-import { extractImagesFromZip, getUploadsDir, processImageBuffer, removeUploadedFile } from './media.js';
+import {
+  extractImagesFromZip,
+  getUploadsDir,
+  processImageBuffer,
+  removeUploadedFile,
+  saveVideoStream,
+  toRelativeUploadsPath,
+} from './media.js';
 import { DEFAULT_SETTINGS, runSeed } from './seed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -65,6 +72,7 @@ function formatVilla(base: string, v: any, photos: any[]) {
   return {
     ...v,
     net_yield_pct: Number(v.net_yield_pct || 0),
+    video_url: absUrl(base, v.video_url || ''),
     floor_plan_url: absUrl(base, v.floor_plan_url || ''),
     cover_thumb_url: cover ? cover.thumb_url : '',
     cover_full_url: cover ? cover.full_url : '',
@@ -97,7 +105,7 @@ async function start() {
 
   await app.register(multipart, {
     limits: {
-      fileSize: 250 * 1024 * 1024, // up to 250 MB WhatsApp .zip
+      fileSize: 500 * 1024 * 1024, // up to 500 MB for 4K villa video or WhatsApp .zip
       files: 120,
     },
   });
@@ -105,6 +113,7 @@ async function start() {
   await app.register(fastifyStatic, {
     root: getUploadsDir(),
     prefix: '/uploads/',
+    acceptRanges: true,
     setHeaders(res) {
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       res.setHeader('Access-Control-Allow-Origin', '*');
@@ -332,9 +341,9 @@ async function start() {
         Boolean(b.show_yield_card ?? true),
         Number(b.est_annual_rent_usd || 0),
         Number(b.net_yield_pct || 0),
-        String(b.video_url || ''),
+        toRelativeUploadsPath(String(b.video_url || '')),
         String(b.tour_3d_url || ''),
-        String(b.floor_plan_url || ''),
+        toRelativeUploadsPath(String(b.floor_plan_url || '')),
         JSON.stringify(b.title_i18n || { TR: rawTitle, EN: rawTitle }),
         JSON.stringify(b.badge_feature_i18n || {}),
         JSON.stringify(b.hero_card_subtitle_i18n || {}),
@@ -371,6 +380,13 @@ async function start() {
       await query('UPDATE villas SET is_hero_card = false WHERE id != $1', [id]);
     }
 
+    const prevVideoUrl = toRelativeUploadsPath(existing.rows[0].video_url || '');
+    const nextVideoUrl = toRelativeUploadsPath(String(b.video_url ?? existing.rows[0].video_url ?? ''));
+    const nextFloorPlanUrl = toRelativeUploadsPath(String(b.floor_plan_url ?? existing.rows[0].floor_plan_url ?? ''));
+    if (prevVideoUrl && prevVideoUrl !== nextVideoUrl) {
+      removeUploadedFile(prevVideoUrl);
+    }
+
     await query(
       `UPDATE villas SET
         slug = $1, ref_code = $2, status = $3, is_featured = $4, is_hero_card = $5, sort_order = $6,
@@ -404,9 +420,9 @@ async function start() {
         Boolean(b.show_yield_card ?? existing.rows[0].show_yield_card),
         Number(b.est_annual_rent_usd ?? existing.rows[0].est_annual_rent_usd),
         Number(b.net_yield_pct ?? existing.rows[0].net_yield_pct),
-        String(b.video_url ?? existing.rows[0].video_url),
+        nextVideoUrl,
         String(b.tour_3d_url ?? existing.rows[0].tour_3d_url),
-        String(b.floor_plan_url ?? existing.rows[0].floor_plan_url),
+        nextFloorPlanUrl,
         JSON.stringify(b.title_i18n ?? existing.rows[0].title_i18n),
         JSON.stringify(b.badge_feature_i18n ?? existing.rows[0].badge_feature_i18n),
         JSON.stringify(b.hero_card_subtitle_i18n ?? existing.rows[0].hero_card_subtitle_i18n),
@@ -426,6 +442,14 @@ async function start() {
 
   app.delete('/api/admin/villas/:id', { preHandler: requireAdmin }, async (req) => {
     const id = Number((req.params as any).id);
+    const vRes = await query<{ video_url: string; floor_plan_url: string }>(
+      'SELECT video_url, floor_plan_url FROM villas WHERE id = $1',
+      [id]
+    );
+    if (vRes.rows[0]) {
+      removeUploadedFile(vRes.rows[0].video_url || '');
+      removeUploadedFile(vRes.rows[0].floor_plan_url || '');
+    }
     const photos = await query<{ thumb_url: string; full_url: string }>(
       'SELECT thumb_url, full_url FROM villa_photos WHERE villa_id = $1',
       [id]
@@ -435,6 +459,50 @@ async function start() {
       removeUploadedFile(p.full_url);
     }
     await query('DELETE FROM villas WHERE id = $1', [id]);
+    return { ok: true };
+  });
+
+  // ==================== VILLA VIDEO UPLOAD API ====================
+  app.post('/api/admin/villas/:id/video', { preHandler: requireAdmin }, async (req, reply) => {
+    const base = getBaseUrl(req);
+    const villaId = Number((req.params as any).id);
+    const vCheck = await query<{ id: number; video_url: string }>('SELECT id, video_url FROM villas WHERE id = $1', [villaId]);
+    if (!vCheck.rows[0]) return reply.code(404).send({ error: 'Villa bulunamadi' });
+
+    const part = await req.file();
+    if (!part) return reply.code(400).send({ error: 'Video dosyasi bulunamadi.' });
+
+    const fname = part.filename || 'villa-video.mp4';
+    const mime = part.mimetype || '';
+    const isVideo = mime.startsWith('video/') || /\.(mp4|mov|webm|m4v)$/i.test(fname);
+    if (!isVideo) {
+      part.file.resume();
+      return reply.code(400).send({ error: 'Sadece video dosyalari (.mp4, .mov, .webm, .m4v) yuklenebilir.' });
+    }
+
+    try {
+      const saved = await saveVideoStream(villaId, fname, mime, part.file);
+      const prevUrl = vCheck.rows[0].video_url || '';
+      if (prevUrl && toRelativeUploadsPath(prevUrl) !== saved.videoUrl) {
+        removeUploadedFile(prevUrl);
+      }
+      await query('UPDATE villas SET video_url = $1, updated_at = NOW() WHERE id = $2', [saved.videoUrl, villaId]);
+      return { ok: true, video_url: absUrl(base, saved.videoUrl) };
+    } catch (err: any) {
+      console.error('[video-upload] Failed:', err);
+      return reply.code(400).send({ error: err?.message || 'Video yuklenemedi.' });
+    }
+  });
+
+  app.delete('/api/admin/villas/:id/video', { preHandler: requireAdmin }, async (req, reply) => {
+    const villaId = Number((req.params as any).id);
+    const vCheck = await query<{ id: number; video_url: string }>('SELECT id, video_url FROM villas WHERE id = $1', [villaId]);
+    if (!vCheck.rows[0]) return reply.code(404).send({ error: 'Villa bulunamadi' });
+
+    if (vCheck.rows[0].video_url) {
+      removeUploadedFile(vCheck.rows[0].video_url);
+    }
+    await query("UPDATE villas SET video_url = '', updated_at = NOW() WHERE id = $1", [villaId]);
     return { ok: true };
   });
 

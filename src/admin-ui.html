@@ -612,16 +612,47 @@
             </div>
 
             <!-- 5. Opsiyonel Medya (Video / Kat Planı) -->
-            <div class="card">
+            <div class="card" id="video-section-card">
               <div class="section-head">
                 <div>
                   <h2 class="section-title" style="font-size:17px;">5. Opsiyonel Video / 3D Tur / Kat Planı (Yoksa Boş Bırakın)</h2>
-                  <p style="font-size:12px;color:var(--muted);">Boş bırakılan alanlar detay sayfasında hiç gösterilmez (kırık veya sahte kat planı çıkmaz).</p>
+                  <p style="font-size:12px;color:var(--muted);">Video dosyasını doğrudan yükleyebilir, Finder/WhatsApp'tan kopyalayıp <strong>Cmd+V / Ctrl+V</strong> ile yapıştırabilir veya YouTube linki girebilirsiniz.</p>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <button type="button" id="pick-video-btn" class="btn btn-sm btn-dark">Video Yükle (.mp4 / .mov)</button>
+                  <button type="button" id="paste-video-btn" class="btn btn-sm" title="Panodaki videoyu veya video URL'sini yapıştır">Videoyu Yapıştır (Cmd+V)</button>
+                  <button type="button" id="remove-video-btn" class="btn btn-sm btn-danger" style="display:none;">Videoyu Kaldır</button>
                 </div>
               </div>
+
+              <div id="video-need-save-note" style="display:none;padding:12px 14px;margin-bottom:14px;background:var(--surface-low);border-radius:8px;font-size:13px;color:var(--muted);">
+                Bilgisayardan video dosyası yüklemek veya <strong>Cmd+V</strong> ile yapıştırmak için önce <strong>"Villayı Kaydet"</strong> butonuna basarak villayı oluşturun (veya aşağıya doğrudan YouTube/video URL'si yazabilirsiniz).
+              </div>
+
+              <input type="file" id="video-file-input" accept="video/mp4,video/quicktime,video/webm,video/x-m4v,video/*,.mp4,.mov,.webm,.m4v" style="display:none;" />
+              <div id="video-dropzone" class="dropzone" style="padding:18px;margin-bottom:14px;">
+                <div style="font-weight:600;font-size:14px;margin-bottom:4px;">Villa Videosunu Buraya Sürükleyin, Tıklayıp Seçin veya <span class="mono" style="color:var(--clay);">Cmd+V</span> ile Yapıştırın</div>
+                <div style="color:var(--muted);font-size:12px;">Finder / WhatsApp üzerinden video dosyasını kopyalayıp bu ekranda direkt yapıştırabilirsiniz · .MP4, .MOV, .WEBM</div>
+                <div id="video-upload-wrap" style="display:none;margin-top:12px;">
+                  <div id="video-upload-label" class="mono" style="font-size:12px;color:var(--clay);margin-bottom:6px;"></div>
+                  <div style="height:6px;background:#E5DDD9;border-radius:999px;overflow:hidden;max-width:420px;margin:0 auto;">
+                    <div id="video-upload-bar" style="height:100%;width:0%;background:var(--clay);transition:width 0.12s;"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div id="video-preview-wrap" style="display:none;margin-bottom:14px;padding:12px;background:var(--surface-low);border:1px solid var(--line);border-radius:10px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+                  <span class="mono" style="font-size:12px;font-weight:600;color:var(--sage);">AKTİF VİDEO ÖNİZLEME</span>
+                  <a id="admin-video-open-link" href="#" target="_blank" rel="noopener" class="mono" style="font-size:12px;color:var(--clay);text-decoration:underline;">Yeni Sekmede Aç ↗</a>
+                </div>
+                <video id="admin-video-preview" controls muted playsinline preload="metadata" style="width:100%;max-height:280px;border-radius:8px;background:#0f1011;display:none;"></video>
+                <div id="admin-video-ext-note" class="mono" style="display:none;font-size:12px;color:var(--muted);word-break:break-all;"></div>
+              </div>
+
               <div class="grid-3">
                 <div class="field">
-                  <label>4K Video Turu URL (YouTube veya MP4)</label>
+                  <label>4K Video Turu URL (Yüklenen Otomatik Dolar veya YouTube)</label>
                   <input type="text" id="v-video-url" class="input mono" placeholder="Boş bırakılırsa gizlenir" />
                 </div>
                 <div class="field">
@@ -1132,6 +1163,7 @@
         populateI18nInputs();
         renderSpecsEditor();
         renderDossierEditor();
+        renderVideoManager();
         renderPhotoManager();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
@@ -1446,6 +1478,8 @@
           const prevLink = document.getElementById('preview-villa-link');
           prevLink.style.display = 'inline-flex';
           prevLink.href = SITE_PREVIEW_BASE + '/villa?s=' + encodeURIComponent(currentVilla.slug);
+          document.getElementById('v-video-url').value = currentVilla.video_url || '';
+          renderVideoManager();
           renderPhotoManager();
         } catch (err) {
           toast('Hata: ' + err.message);
@@ -1744,18 +1778,236 @@
         fileInput.value = '';
       });
 
-      function normalizePastedFile(file) {
-        const rawName = file.name || '';
-        if (rawName && !/^image\.(png|jpe?g|webp|gif)$/i.test(rawName) && rawName !== 'blob') {
-          return file;
-        }
-        const ext = (file.type && file.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
-        const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
-        const seq = String(pasteSeq++).padStart(3, '0');
-        return new File([file], `paste-${stamp}-${seq}.${ext}`, { type: file.type || 'image/png' });
+      function isVideoFile(file) {
+        if (!file) return false;
+        const type = String(file.type || '').toLowerCase();
+        const name = String(file.name || '');
+        return type.startsWith('video/') || /\.(mp4|mov|webm|m4v)$/i.test(name);
       }
 
-      // Global Cmd+V / Ctrl+V Clipboard Image & File Paste Support
+      function isDirectVideoUrl(u) {
+        return /\/uploads\//i.test(u) || /\.(mp4|mov|webm|m4v)(\?|#|$)/i.test(u);
+      }
+
+      function normalizePastedFile(file) {
+        const rawName = file.name || '';
+        if (rawName && !/^(image|video)\.(png|jpe?g|webp|gif|mp4|mov|webm)$/i.test(rawName) && rawName !== 'blob') {
+          return file;
+        }
+        const isVid = isVideoFile(file);
+        let ext = ((file.type && file.type.split('/')[1]) || (isVid ? 'mp4' : 'png')).toLowerCase();
+        ext = ext.replace('jpeg', 'jpg').replace('quicktime', 'mov').replace('x-m4v', 'm4v');
+        const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+        const seq = String(pasteSeq++).padStart(3, '0');
+        const prefix = isVid ? 'video-paste' : 'paste';
+        return new File([file], `${prefix}-${stamp}-${seq}.${ext}`, {
+          type: file.type || (isVid ? 'video/mp4' : 'image/png'),
+        });
+      }
+
+      // ==================== VIDEO UPLOAD, PREVIEW & PASTE ====================
+      const videoDropzone = document.getElementById('video-dropzone');
+      const videoFileInput = document.getElementById('video-file-input');
+      const videoUrlInput = document.getElementById('v-video-url');
+
+      function renderVideoManager() {
+        const needSave = document.getElementById('video-need-save-note');
+        const pickBtn = document.getElementById('pick-video-btn');
+        const removeBtn = document.getElementById('remove-video-btn');
+        const previewWrap = document.getElementById('video-preview-wrap');
+        const videoEl = document.getElementById('admin-video-preview');
+        const extNote = document.getElementById('admin-video-ext-note');
+        const openLink = document.getElementById('admin-video-open-link');
+
+        if (!currentVilla) {
+          needSave.style.display = 'block';
+          videoDropzone.style.display = 'none';
+          pickBtn.disabled = true;
+        } else {
+          needSave.style.display = 'none';
+          videoDropzone.style.display = 'block';
+          pickBtn.disabled = false;
+        }
+
+        const url = (videoUrlInput.value || '').trim();
+        removeBtn.style.display = url ? 'inline-flex' : 'none';
+
+        if (!url) {
+          previewWrap.style.display = 'none';
+          videoEl.pause();
+          videoEl.removeAttribute('src');
+          videoEl.style.display = 'none';
+          extNote.style.display = 'none';
+          return;
+        }
+
+        previewWrap.style.display = 'block';
+        openLink.href = url;
+
+        if (isDirectVideoUrl(url)) {
+          extNote.style.display = 'none';
+          videoEl.style.display = 'block';
+          if (videoEl.getAttribute('src') !== url) {
+            videoEl.setAttribute('src', url);
+          }
+        } else {
+          videoEl.pause();
+          videoEl.removeAttribute('src');
+          videoEl.style.display = 'none';
+          extNote.style.display = 'block';
+          extNote.textContent = 'Harici Video Bağlantısı: ' + url;
+        }
+      }
+
+      videoUrlInput.addEventListener('input', () => renderVideoManager());
+
+      document.getElementById('pick-video-btn').addEventListener('click', () => {
+        if (!currentVilla) return toast('Video yüklemek için önce "Villayı Kaydet" butonuna basın');
+        videoFileInput.click();
+      });
+
+      videoDropzone.addEventListener('click', () => {
+        if (!currentVilla) return toast('Video yüklemek için önce "Villayı Kaydet" butonuna basın');
+        videoFileInput.click();
+      });
+      videoDropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        videoDropzone.classList.add('dragover');
+      });
+      videoDropzone.addEventListener('dragleave', () => videoDropzone.classList.remove('dragover'));
+      videoDropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        videoDropzone.classList.remove('dragover');
+        const files = Array.from(e.dataTransfer.files || []);
+        const vid = files.find((f) => isVideoFile(f));
+        if (!vid) return toast('Lütfen .mp4, .mov veya .webm formatında bir video dosyası bırakın');
+        uploadVideoFile(vid);
+      });
+      videoFileInput.addEventListener('change', () => {
+        if (videoFileInput.files?.length) uploadVideoFile(videoFileInput.files[0]);
+        videoFileInput.value = '';
+      });
+
+      function uploadVideoFile(rawFile) {
+        if (!currentVilla) {
+          toast('Video yüklemek için önce "Villayı Kaydet" butonuna basın');
+          return;
+        }
+        const file = normalizePastedFile(rawFile);
+        const wrap = document.getElementById('video-upload-wrap');
+        const lbl = document.getElementById('video-upload-label');
+        const bar = document.getElementById('video-upload-bar');
+        wrap.style.display = 'block';
+        bar.style.width = '2%';
+        const mbTotal = (file.size / (1024 * 1024)).toFixed(1);
+        lbl.textContent = `Video yükleniyor... %0 (0.0 / ${mbTotal} MB)`;
+
+        const fd = new FormData();
+        fd.append('file', file);
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `/api/admin/villas/${currentVilla.id}/video`, true);
+        xhr.withCredentials = true;
+        if (token) xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable) {
+            const pct = Math.min(100, Math.round((ev.loaded / ev.total) * 100));
+            const mbLoaded = (ev.loaded / (1024 * 1024)).toFixed(1);
+            bar.style.width = pct + '%';
+            lbl.textContent =
+              pct >= 100
+                ? `Sunucuya kaydediliyor... (${mbTotal} MB)`
+                : `Video yükleniyor... %${pct} (${mbLoaded} / ${mbTotal} MB)`;
+          }
+        };
+
+        xhr.onload = () => {
+          wrap.style.display = 'none';
+          bar.style.width = '0%';
+          if (xhr.status === 401) {
+            showLogin();
+            toast('Oturum süresi doldu');
+            return;
+          }
+          if (xhr.status === 413) {
+            toast('Dosya boyutu çok büyük (Cloudflare 100 MB sınırını aşıyor — videoyu sıkıştırıp deneyin)');
+            return;
+          }
+          let data = {};
+          try {
+            data = JSON.parse(xhr.responseText || '{}');
+          } catch {}
+          if (xhr.status >= 200 && xhr.status < 300 && data.video_url) {
+            videoUrlInput.value = data.video_url;
+            currentVilla.video_url = data.video_url;
+            renderVideoManager();
+            toast('Villa videosu başarıyla yüklendi!');
+          } else {
+            toast('Video yükleme hatası: ' + (data.error || `HTTP ${xhr.status}`));
+          }
+        };
+
+        xhr.onerror = () => {
+          wrap.style.display = 'none';
+          bar.style.width = '0%';
+          toast('Ağ hatası — video yüklenemedi (100 MB üzeri dosyalarda Cloudflare sınırı olabilir)');
+        };
+
+        xhr.send(fd);
+      }
+
+      document.getElementById('remove-video-btn').addEventListener('click', async () => {
+        const curUrl = (videoUrlInput.value || '').trim();
+        if (!curUrl) return;
+        if (!confirm('Bu villanın videosunu kaldırmak istediğinize emin misiniz?')) return;
+        try {
+          if (currentVilla) {
+            await api(`/api/admin/villas/${currentVilla.id}/video`, { method: 'DELETE' });
+            currentVilla.video_url = '';
+          }
+          videoUrlInput.value = '';
+          renderVideoManager();
+          toast('Video kaldırıldı');
+        } catch (err) {
+          toast('Hata: ' + err.message);
+        }
+      });
+
+      document.getElementById('paste-video-btn').addEventListener('click', async () => {
+        if (!navigator.clipboard) {
+          return toast('Klavyeden doğrudan Cmd+V (veya Ctrl+V) tuşlarına basarak videoyu yapıştırın');
+        }
+        try {
+          if (navigator.clipboard.read) {
+            const items = await navigator.clipboard.read();
+            for (const item of items) {
+              const vidType = item.types.find((t) => t.startsWith('video/'));
+              if (vidType) {
+                if (!currentVilla) return toast('Video yüklemek için önce "Villayı Kaydet" butonuna basın');
+                const blob = await item.getType(vidType);
+                const ext = (vidType.split('/')[1] || 'mp4').replace('quicktime', 'mov');
+                toast('Panodan video alındı, yükleniyor...');
+                uploadVideoFile(new File([blob], 'video.' + ext, { type: vidType }));
+                return;
+              }
+            }
+          }
+          if (navigator.clipboard.readText) {
+            const txt = (await navigator.clipboard.readText()).trim();
+            if (/^https?:\/\/\S+/i.test(txt) && (/youtu\.?be|vimeo|\.(mp4|mov|webm|m4v)|\/uploads\//i.test(txt))) {
+              videoUrlInput.value = txt;
+              renderVideoManager();
+              return toast('Panodaki video URL’si eklendi — "Villayı Kaydet" ile kaydedin');
+            }
+          }
+          toast('Finder veya WhatsApp’tan kopyalanan video dosyası için klavyeden doğrudan Cmd+V (Ctrl+V) yapın');
+        } catch {
+          toast('Finder veya WhatsApp’tan kopyalanan video dosyası için klavyeden doğrudan Cmd+V (Ctrl+V) yapın');
+        }
+      });
+
+      // Global Cmd+V / Ctrl+V Clipboard Video, Image & ZIP Paste Support
       window.addEventListener('paste', (e) => {
         const editorOpen = document.getElementById('villa-editor-view').style.display !== 'none';
         if (!editorOpen) return;
@@ -1763,35 +2015,54 @@
         const cd = e.clipboardData;
         if (!cd) return;
 
-        const collected = [];
+        const collectedVideos = [];
+        const collectedImages = [];
+
         if (cd.files && cd.files.length) {
           for (const f of Array.from(cd.files)) {
-            if (f.type.startsWith('image/') || /\.zip$/i.test(f.name) || /\.(jpe?g|png|webp|avif|gif)$/i.test(f.name)) {
-              collected.push(normalizePastedFile(f));
+            if (isVideoFile(f)) {
+              collectedVideos.push(normalizePastedFile(f));
+            } else if (f.type.startsWith('image/') || /\.zip$/i.test(f.name) || /\.(jpe?g|png|webp|avif|gif)$/i.test(f.name)) {
+              collectedImages.push(normalizePastedFile(f));
             }
           }
         }
-        if (!collected.length && cd.items && cd.items.length) {
+        if (!collectedVideos.length && !collectedImages.length && cd.items && cd.items.length) {
           for (const item of Array.from(cd.items)) {
-            if (item.kind === 'file' && item.type.startsWith('image/')) {
+            if (item.kind === 'file') {
               const f = item.getAsFile();
-              if (f) collected.push(normalizePastedFile(f));
+              if (!f) continue;
+              if (isVideoFile(f) || item.type.startsWith('video/')) {
+                collectedVideos.push(normalizePastedFile(f));
+              } else if (item.type.startsWith('image/')) {
+                collectedImages.push(normalizePastedFile(f));
+              }
             }
           }
         }
 
-        if (!collected.length) return;
+        if (!collectedVideos.length && !collectedImages.length) return;
 
         e.preventDefault();
         if (!currentVilla) {
-          toast('Fotoğraf yapıştırmak için önce "Villayı Kaydet" butonuna basın');
+          toast('Dosya yapıştırmak için önce "Villayı Kaydet" butonuna basın');
           return;
         }
 
-        dropzone.classList.add('dragover');
-        setTimeout(() => dropzone.classList.remove('dragover'), 350);
-        toast(`Panodan ${collected.length} fotoğraf yapıştırıldı, yükleniyor...`);
-        uploadFiles(collected);
+        if (collectedVideos.length) {
+          videoDropzone.classList.add('dragover');
+          setTimeout(() => videoDropzone.classList.remove('dragover'), 400);
+          videoDropzone.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          toast('Panodan video yapıştırıldı, yükleniyor...');
+          uploadVideoFile(collectedVideos[0]);
+        }
+
+        if (collectedImages.length) {
+          dropzone.classList.add('dragover');
+          setTimeout(() => dropzone.classList.remove('dragover'), 350);
+          toast(`Panodan ${collectedImages.length} fotoğraf yapıştırıldı, yükleniyor...`);
+          uploadFiles(collectedImages);
+        }
       });
 
       // Mouse Button Clipboard Paste (Clipboard API)
