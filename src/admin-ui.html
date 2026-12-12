@@ -640,9 +640,10 @@
               <div class="section-head">
                 <div>
                   <h2 class="section-title" style="font-size:17px;">6. Villa Fotoğrafları & Sıralama (<span id="photo-count-lbl">0</span> Fotoğraf)</h2>
-                  <p style="font-size:12px;color:var(--muted);">40-45 fotoğrafı topluca veya WhatsApp'tan indirdiğiniz <strong>.zip</strong> dosyasını doğrudan aşağıya bırakın. Otomatik WebP'ye sıkıştırılır. Sürükleyerek veya numara yazarak sıralayın.</p>
+                  <p style="font-size:12px;color:var(--muted);">WhatsApp veya Finder'dan kopyalayıp doğrudan <strong>Cmd+V / Ctrl+V</strong> ile yapıştırabilir, 40-45 fotoğrafı topluca veya <strong>.zip</strong> dosyasını sürükleyip bırakabilirsiniz.</p>
                 </div>
-                <div style="display:flex;align-items:center;gap:8px;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <button type="button" id="paste-clipboard-btn" class="btn btn-sm btn-dark" title="Panodaki resmi yapıştır (Cmd+V)">Panodan Yapıştır (Cmd+V)</button>
                   <select id="upload-default-cat" class="input" style="width:auto;padding:6px 10px;font-size:13px;">
                     <option value="exterior">Yükleme Kategorisi: Dış Cephe & Havuz</option>
                     <option value="garden">Yükleme Kategorisi: Bahçe & Teras</option>
@@ -662,8 +663,8 @@
               <div id="photo-manager-wrap">
                 <input type="file" id="photo-file-input" multiple accept="image/*,.zip,application/zip" style="display:none;" />
                 <div id="photo-dropzone" class="dropzone">
-                  <div style="font-weight:600;font-size:15px;margin-bottom:4px;">Fotoğrafları veya WhatsApp .ZIP Dosyasını Buraya Sürükleyin</div>
-                  <div style="color:var(--muted);font-size:13px;">veya dosya seçmek için tıklayın (Tek seferde 100+ fotoğraf / .zip yükleyebilirsiniz)</div>
+                  <div style="font-weight:600;font-size:15px;margin-bottom:4px;">Fotoğrafları / .ZIP Dosyasını Sürükleyin veya <span class="mono" style="color:var(--clay);">Cmd+V</span> ile Yapıştırın</div>
+                  <div style="color:var(--muted);font-size:13px;">WhatsApp'ta resmi sağ tık "Kopyala" yapıp bu ekranda direkt yapıştırabilirsiniz · veya dosya seçmek için tıklayın</div>
                   <div id="upload-progress" class="mono" style="margin-top:10px;font-size:12px;color:var(--clay);display:none;"></div>
                 </div>
 
@@ -832,7 +833,9 @@
       let photosDraft = [];
       let selectedPhotoIds = new Set();
       let settingsDraft = null;
+      const SITE_PREVIEW_BASE = window.location.hostname === 'localhost' ? 'http://localhost:4321' : 'https://lookvilla.com';
       let dragSrcPhotoId = null;
+      let pasteSeq = 1;
 
       const CAT_LABELS = {
         exterior: 'Dış Cephe & Havuz',
@@ -1085,7 +1088,7 @@
         const prevLink = document.getElementById('preview-villa-link');
         if (currentVilla) {
           prevLink.style.display = 'inline-flex';
-          prevLink.href = 'http://localhost:4321/villa?s=' + encodeURIComponent(v.slug);
+          prevLink.href = SITE_PREVIEW_BASE + '/villa?s=' + encodeURIComponent(v.slug);
         } else {
           prevLink.style.display = 'none';
         }
@@ -1442,7 +1445,7 @@
           document.getElementById('v-slug').value = currentVilla.slug;
           const prevLink = document.getElementById('preview-villa-link');
           prevLink.style.display = 'inline-flex';
-          prevLink.href = 'http://localhost:4321/villa?s=' + encodeURIComponent(currentVilla.slug);
+          prevLink.href = SITE_PREVIEW_BASE + '/villa?s=' + encodeURIComponent(currentVilla.slug);
           renderPhotoManager();
         } catch (err) {
           toast('Hata: ' + err.message);
@@ -1739,6 +1742,84 @@
       fileInput.addEventListener('change', () => {
         if (fileInput.files?.length) uploadFiles(fileInput.files);
         fileInput.value = '';
+      });
+
+      function normalizePastedFile(file) {
+        const rawName = file.name || '';
+        if (rawName && !/^image\.(png|jpe?g|webp|gif)$/i.test(rawName) && rawName !== 'blob') {
+          return file;
+        }
+        const ext = (file.type && file.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+        const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+        const seq = String(pasteSeq++).padStart(3, '0');
+        return new File([file], `paste-${stamp}-${seq}.${ext}`, { type: file.type || 'image/png' });
+      }
+
+      // Global Cmd+V / Ctrl+V Clipboard Image & File Paste Support
+      window.addEventListener('paste', (e) => {
+        const editorOpen = document.getElementById('villa-editor-view').style.display !== 'none';
+        if (!editorOpen) return;
+
+        const cd = e.clipboardData;
+        if (!cd) return;
+
+        const collected = [];
+        if (cd.files && cd.files.length) {
+          for (const f of Array.from(cd.files)) {
+            if (f.type.startsWith('image/') || /\.zip$/i.test(f.name) || /\.(jpe?g|png|webp|avif|gif)$/i.test(f.name)) {
+              collected.push(normalizePastedFile(f));
+            }
+          }
+        }
+        if (!collected.length && cd.items && cd.items.length) {
+          for (const item of Array.from(cd.items)) {
+            if (item.kind === 'file' && item.type.startsWith('image/')) {
+              const f = item.getAsFile();
+              if (f) collected.push(normalizePastedFile(f));
+            }
+          }
+        }
+
+        if (!collected.length) return;
+
+        e.preventDefault();
+        if (!currentVilla) {
+          toast('Fotoğraf yapıştırmak için önce "Villayı Kaydet" butonuna basın');
+          return;
+        }
+
+        dropzone.classList.add('dragover');
+        setTimeout(() => dropzone.classList.remove('dragover'), 350);
+        toast(`Panodan ${collected.length} fotoğraf yapıştırıldı, yükleniyor...`);
+        uploadFiles(collected);
+      });
+
+      // Mouse Button Clipboard Paste (Clipboard API)
+      document.getElementById('paste-clipboard-btn').addEventListener('click', async () => {
+        if (!currentVilla) {
+          return toast('Önce "Villayı Kaydet" butonuna basarak villayı oluşturun');
+        }
+        if (!navigator.clipboard || !navigator.clipboard.read) {
+          return toast('Tarayıcınızda doğrudan Cmd+V (veya Ctrl+V) tuşlarına basarak yapıştırın');
+        }
+        try {
+          const items = await navigator.clipboard.read();
+          const files = [];
+          for (const item of items) {
+            const imgType = item.types.find((t) => t.startsWith('image/'));
+            if (imgType) {
+              const blob = await item.getType(imgType);
+              files.push(normalizePastedFile(new File([blob], 'image.' + imgType.split('/')[1], { type: imgType })));
+            }
+          }
+          if (!files.length) {
+            return toast('Panoda kopyalanmış görsel bulunamadı (WhatsApp/Finder üzerinden kopyalayıp Cmd+V yapın)');
+          }
+          toast(`Panodan ${files.length} fotoğraf alındı, yükleniyor...`);
+          uploadFiles(files);
+        } catch {
+          toast('İzin verilmedi — klavyeden doğrudan Cmd+V / Ctrl+V ile yapıştırabilirsiniz');
+        }
       });
 
       async function uploadFiles(fileList) {
