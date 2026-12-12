@@ -1,0 +1,1978 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LOOK VILLA — Yönetim Paneli</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Libre+Bodoni:wght@400;500&family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F6F6F7;
+      --surface: #FFFFFF;
+      --surface-low: #F1F1F2;
+      --ink: #1A1C1D;
+      --muted: #5C534F;
+      --line: #DFD5D1;
+      --clay: #864F3B;
+      --clay-hover: #6E3F2E;
+      --sage: #3D5A50;
+      --sage-bg: #D6EAE1;
+      --danger: #B42318;
+      --danger-bg: #FEE4E2;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Jost', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+      font-size: 14px;
+    }
+    .mono { font-family: 'Source Code Pro', monospace; }
+    .serif { font-family: 'Libre Bodoni', serif; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+
+    /* Login */
+    #login-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 36px 32px;
+      box-shadow: 0 10px 30px rgba(26,28,29,0.06);
+    }
+    .brand-title {
+      font-family: 'Libre Bodoni', serif;
+      font-size: 22px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      text-align: center;
+      margin-bottom: 4px;
+    }
+    .brand-sub {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 24px;
+    }
+
+    /* App Shell */
+    #app-screen { display: none; min-height: 100vh; flex-direction: column; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255,255,255,0.95);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+      padding: 0 24px;
+      height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 24px; }
+    .nav-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .nav-tab {
+      border: none;
+      background: transparent;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-weight: 500;
+      color: var(--muted);
+      transition: 0.15s;
+    }
+    .nav-tab:hover { background: var(--surface-low); color: var(--ink); }
+    .nav-tab.active { background: var(--ink); color: #fff; }
+
+    .container { max-width: 1280px; width: 100%; margin: 0 auto; padding: 28px 24px 80px; }
+
+    /* Buttons & Inputs */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 15px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      font-weight: 500;
+      font-size: 13px;
+      transition: 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--surface-low); }
+    .btn-primary { background: var(--clay); border-color: var(--clay); color: #fff; }
+    .btn-primary:hover { background: var(--clay-hover); }
+    .btn-dark { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .btn-dark:hover { opacity: 0.9; }
+    .btn-sage { background: var(--sage); border-color: var(--sage); color: #fff; }
+    .btn-danger { background: var(--danger-bg); border-color: #FDA29B; color: var(--danger); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+    }
+    .input, select.input, textarea.input {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #fff;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .input:focus { border-color: var(--clay); }
+    textarea.input { resize: vertical; min-height: 84px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 2px 10px rgba(26,28,29,0.025);
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .section-title { font-family: 'Libre Bodoni', serif; font-size: 20px; font-weight: 500; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 860px) {
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .badge-pub { background: var(--sage-bg); color: var(--sage); }
+    .badge-res { background: #FEF0C7; color: #93370D; }
+    .badge-sold { background: #E4E7EC; color: #344054; }
+    .badge-draft { background: #F2F4F7; color: #667085; }
+    .badge-clay { background: #F6E6DF; color: var(--clay); }
+
+    /* Villa List Row */
+    .villa-list { display: flex; flex-direction: column; gap: 12px; }
+    .villa-row {
+      display: grid;
+      grid-template-columns: 110px 1fr auto;
+      gap: 16px;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+    }
+    @media (max-width: 720px) {
+      .villa-row { grid-template-columns: 1fr; }
+    }
+    .villa-thumb {
+      width: 110px;
+      height: 76px;
+      border-radius: 6px;
+      background: var(--surface-low);
+      object-fit: cover;
+      border: 1px solid var(--line);
+    }
+
+    /* Lang Tabs */
+    .lang-bar { display: inline-flex; background: var(--surface-low); padding: 3px; border-radius: 8px; gap: 3px; }
+    .lang-pill {
+      border: none;
+      background: transparent;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-family: 'Source Code Pro', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .lang-pill.active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+    /* Checkboxes bar */
+    .checks-wrap { display: flex; flex-wrap: wrap; gap: 14px; padding: 12px 14px; background: var(--surface-low); border-radius: 8px; }
+    .check-item { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; cursor: pointer; user-select: none; }
+    .check-item input { width: 16px; height: 16px; accent-color: var(--clay); }
+
+    /* Specs & Dossier rows */
+    .spec-row {
+      display: grid;
+      grid-template-columns: auto 1fr 1fr auto auto;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 10px;
+      background: var(--surface-low);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+    .dossier-row {
+      display: grid;
+      grid-template-columns: auto 1fr 1.2fr 0.7fr auto;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 10px;
+      background: var(--surface-low);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+    @media (max-width: 780px) {
+      .spec-row, .dossier-row { grid-template-columns: 1fr; }
+    }
+
+    /* Photo Dropzone & Sorter Grid */
+    .dropzone {
+      border: 2px dashed #C7B6AF;
+      border-radius: 10px;
+      background: #FAF8F7;
+      padding: 24px;
+      text-align: center;
+      transition: 0.15s;
+      cursor: pointer;
+    }
+    .dropzone.dragover { border-color: var(--clay); background: #F5EAE5; }
+
+    .photo-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 14px 0;
+      padding: 10px 12px;
+      background: var(--surface-low);
+      border-radius: 8px;
+    }
+
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 12px;
+    }
+    .photo-card {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
+      user-select: none;
+    }
+    .photo-card.is-cover { border: 2px solid var(--sage); }
+    .photo-card.dragging { opacity: 0.4; transform: scale(0.97); }
+    .photo-card.drag-target { border: 2px dashed var(--clay); box-shadow: 0 0 0 3px rgba(134,79,59,0.15); }
+    .photo-img-wrap {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      background: #EAEAEA;
+      cursor: grab;
+    }
+    .photo-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+    .photo-index-badge {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      background: rgba(26,28,29,0.82);
+      color: #fff;
+      font-family: 'Source Code Pro', monospace;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .photo-cover-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: var(--sage);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .photo-select-chk {
+      position: absolute;
+      bottom: 6px;
+      left: 6px;
+      width: 17px;
+      height: 17px;
+      accent-color: var(--clay);
+      cursor: pointer;
+    }
+    .photo-body { padding: 8px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+    .photo-actions { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .order-input {
+      width: 46px;
+      padding: 3px 5px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      text-align: center;
+      font-family: 'Source Code Pro', monospace;
+      font-size: 11px;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      z-index: 100;
+      background: var(--ink);
+      color: #fff;
+      padding: 11px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: 0.2s;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    .preset-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .sticky-save-bar {
+      position: sticky;
+      bottom: 14px;
+      z-index: 25;
+      background: rgba(26,28,29,0.94);
+      backdrop-filter: blur(8px);
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 20px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.18);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN -->
+  <div id="login-screen">
+    <form id="login-form" class="login-card">
+      <div class="brand-title">LOOK VILLA</div>
+      <div class="brand-sub">Yönetim Paneli Girişi</div>
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div class="field">
+          <label>E-posta</label>
+          <input type="email" id="login-email" class="input" required placeholder="admin@lookvilla.com" value="admin@lookvilla.com" />
+        </div>
+        <div class="field">
+          <label>Şifre</label>
+          <input type="password" id="login-password" class="input" required placeholder="••••••••" />
+        </div>
+        <div id="login-err" style="color:var(--danger);font-size:13px;display:none;"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;padding:11px;">Giriş Yap</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="app-screen">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="serif" style="font-size:18px;letter-spacing:0.15em;font-weight:500;">LOOK VILLA</span>
+        <nav class="nav-tabs">
+          <button type="button" class="nav-tab active" data-tab="villas">Villalar</button>
+          <button type="button" class="nav-tab" data-tab="settings">Kurlar, İletişim & Endeks</button>
+          <button type="button" class="nav-tab" data-tab="inquiries">Gelen Talepler <span id="inq-badge" class="mono" style="font-size:11px;"></span></button>
+          <button type="button" class="nav-tab" data-tab="account">Hesap & Şifre</button>
+        </nav>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span id="admin-email-label" class="mono" style="font-size:12px;color:var(--muted);"></span>
+        <button type="button" id="logout-btn" class="btn btn-sm">Çıkış</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- TAB 1: VILLAS LIST & EDITOR -->
+      <section id="tab-villas">
+        <div id="villas-list-view">
+          <div class="section-head">
+            <div>
+              <h1 class="section-title">Villa Portföy Yönetimi</h1>
+              <p style="color:var(--muted);font-size:13px;">Fiyatları, 40-45 fotoğraflık galerileri, sıralamayı ve detay sayfası özellik tablosunu buradan yönetin.</p>
+            </div>
+            <button type="button" id="new-villa-btn" class="btn btn-primary">+ Yeni Villa Ekle</button>
+          </div>
+          <div id="villas-container" class="villa-list"></div>
+        </div>
+
+        <!-- VILLA EDITOR -->
+        <div id="villa-editor-view" style="display:none;">
+          <div class="section-head">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <button type="button" id="back-to-list-btn" class="btn">← Listeye Dön</button>
+              <h1 id="editor-heading" class="section-title">Villa Düzenle</h1>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <a id="preview-villa-link" href="#" target="_blank" class="btn" style="text-decoration:none;display:none;">Sitede Gör ↗</a>
+              <button type="button" id="delete-villa-btn" class="btn btn-danger" style="display:none;">Villayı Sil</button>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:20px;">
+            <!-- 1. Temel Rakamlar -->
+            <div class="card">
+              <div class="section-head">
+                <h2 class="section-title" style="font-size:17px;">1. Temel Bilgiler & Fiyat</h2>
+              </div>
+              <div class="grid-4" style="margin-bottom:14px;">
+                <div class="field">
+                  <label>Referans Kodu</label>
+                  <input type="text" id="v-ref" class="input mono" placeholder="TP-104" />
+                </div>
+                <div class="field">
+                  <label>URL Kodu (Query: ?s=...)</label>
+                  <input type="text" id="v-slug" class="input mono" placeholder="sedir" />
+                </div>
+                <div class="field">
+                  <label>Yayın Durumu</label>
+                  <select id="v-status" class="input">
+                    <option value="published">Yayında (Satılık)</option>
+                    <option value="reserved">Rezerve / Opsiyonlu</option>
+                    <option value="sold">Satıldı</option>
+                    <option value="draft">Taslak (Gizli)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Satış Fiyatı (USD)</label>
+                  <input type="number" id="v-price" class="input mono" placeholder="1450000" />
+                </div>
+              </div>
+
+              <div class="grid-4" style="margin-bottom:14px;">
+                <div class="field">
+                  <label>Brüt İç Alan (m²)</label>
+                  <input type="number" id="v-gross" class="input mono" placeholder="640" />
+                </div>
+                <div class="field">
+                  <label>Net İç Alan (m²)</label>
+                  <input type="number" id="v-net" class="input mono" placeholder="565" />
+                </div>
+                <div class="field">
+                  <label>Müstakil Arsa (m²)</label>
+                  <input type="number" id="v-land" class="input mono" placeholder="2150" />
+                </div>
+                <div class="field">
+                  <label>Bölge / Etap</label>
+                  <input type="text" id="v-zone" class="input mono" placeholder="TEPEKENT ZONE B" />
+                </div>
+              </div>
+
+              <div class="grid-4" style="margin-bottom:14px;">
+                <div class="field">
+                  <label>Yatak Odası Sayısı (Filtre İçin)</label>
+                  <input type="number" id="v-beds" class="input mono" placeholder="6" />
+                </div>
+                <div class="field">
+                  <label>Oda Düzeni Etiketi</label>
+                  <input type="text" id="v-beds-label" class="input mono" placeholder="6 + 1" />
+                </div>
+                <div class="field">
+                  <label>Banyo Sayısı</label>
+                  <input type="number" id="v-baths" class="input mono" placeholder="7" />
+                </div>
+                <div class="field">
+                  <label>Tahmini Yıllık Kira (USD) / Net %</label>
+                  <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:6px;">
+                    <input type="number" id="v-rent" class="input mono" placeholder="92400" />
+                    <input type="number" step="0.01" id="v-yield" class="input mono" placeholder="6.37" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="checks-wrap">
+                <label class="check-item"><input type="checkbox" id="v-featured" checked /> Ana Sayfa Vitrininde Göster</label>
+                <label class="check-item"><input type="checkbox" id="v-herocard" /> Ana Sayfa Hero Sağ Alt Kartı Yap</label>
+                <label class="check-item"><input type="checkbox" id="v-pool" checked /> Müstakil Havuzlu</label>
+                <label class="check-item"><input type="checkbox" id="v-clean" checked /> Clean File (Temiz Dosya) Rozeti</label>
+                <label class="check-item"><input type="checkbox" id="v-eligible" checked /> Vatandaşlığa Uygun (Eligible Villa)</label>
+                <label class="check-item"><input type="checkbox" id="v-index" checked /> Tepekent Endeks Fiyatında</label>
+                <label class="check-item"><input type="checkbox" id="v-show-yield" checked /> Detayda Kira Getirisi Kartını Göster</label>
+              </div>
+            </div>
+
+            <!-- 2. Çok Dilli Başlık & Açıklama -->
+            <div class="card">
+              <div class="section-head">
+                <div>
+                  <h2 class="section-title" style="font-size:17px;">2. Başlık ve Mimari Açıklama (4 Dil)</h2>
+                  <p style="font-size:12px;color:var(--muted);">Boş bıraktığınız dillerde sistem otomatik olarak Türkçe veya İngilizce metni gösterir.</p>
+                </div>
+                <div class="lang-bar" id="editor-lang-bar">
+                  <button type="button" class="lang-pill active" data-elang="TR">TR</button>
+                  <button type="button" class="lang-pill" data-elang="EN">EN</button>
+                  <button type="button" class="lang-pill" data-elang="RU">RU</button>
+                  <button type="button" class="lang-pill" data-elang="AR">AR</button>
+                </div>
+              </div>
+
+              <div class="grid-3" style="margin-bottom:12px;">
+                <div class="field">
+                  <label>Villa Başlığı (<span class="cur-lang-lbl">TR</span>)</label>
+                  <input type="text" id="v-title-i18n" class="input" placeholder="Villa Sedir" />
+                </div>
+                <div class="field">
+                  <label>Kart Alt Özellik Özeti (<span class="cur-lang-lbl">TR</span>)</label>
+                  <input type="text" id="v-badge-i18n" class="input" placeholder="Isıtmalı Havuz · Bahçe" />
+                </div>
+                <div class="field">
+                  <label>Hero Kart Alt Başlığı (<span class="cur-lang-lbl">TR</span>)</label>
+                  <input type="text" id="v-herosub-i18n" class="input" placeholder="Müstakil Villalar, Temiz Dosya" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Mimari Açıklama / Detay Metni (<span class="cur-lang-lbl">TR</span>)</label>
+                <textarea id="v-summary-i18n" class="input" rows="4" placeholder="Villanın konumu, mimari malzemeleri, bahçe ve yaşam alanı detayları..."></textarea>
+              </div>
+            </div>
+
+            <!-- 3. Detay Sayfası Özellikler Tablosu (Key Facts) -->
+            <div class="card">
+              <div class="section-head">
+                <div>
+                  <h2 class="section-title" style="font-size:17px;">3. Detay Sayfası Özellikler Tablosu (Key Facts)</h2>
+                  <p style="font-size:12px;color:var(--muted);">Detay sayfasında listelenen tüm teknik özellikleri ekleyin, silin veya sırasını değiştirin. Dil sekmesi (<strong class="cur-lang-lbl">TR</strong>) ile 4 dilde düzenleyebilirsiniz.</p>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button type="button" id="autofill-specs-btn" class="btn btn-sm">Yukarıdaki m² / Oda Bilgilerinden Oluştur</button>
+                  <button type="button" id="add-spec-btn" class="btn btn-sm btn-dark">+ Özellik Satırı Ekle</button>
+                </div>
+              </div>
+
+              <div class="preset-pills">
+                <span style="font-size:11px;color:var(--muted);align-self:center;margin-right:4px;">Hızlı Ekle:</span>
+                <button type="button" class="btn btn-sm" data-spec-preset="floors">+ Kat Dağılımı</button>
+                <button type="button" class="btn btn-sm" data-spec-preset="pool">+ Havuz & Teras</button>
+                <button type="button" class="btn btn-sm" data-spec-preset="heating">+ Isıtma & Soğutma</button>
+                <button type="button" class="btn btn-sm" data-spec-preset="parking">+ Otopark</button>
+                <button type="button" class="btn btn-sm" data-spec-preset="annex">+ Müştemilat</button>
+                <button type="button" class="btn btn-sm" data-spec-preset="security">+ Güvenlik & Site</button>
+              </div>
+
+              <div id="specs-list"></div>
+            </div>
+
+            <!-- 4. Temiz Dosya / Doğrulanmış Belge Kalemleri -->
+            <div class="card">
+              <div class="section-head">
+                <div>
+                  <h2 class="section-title" style="font-size:17px;">4. Temiz Dosya & Hukuki Doğrulama Maddeleri (Verified Dossier)</h2>
+                  <p style="font-size:12px;color:var(--muted);">Sağ sütundaki SPK değerleme, Tapu ve İskan doğrulama kutusunun satırları (<strong class="cur-lang-lbl">TR</strong>).</p>
+                </div>
+                <button type="button" id="add-dossier-btn" class="btn btn-sm">+ Belge Satırı Ekle</button>
+              </div>
+              <div id="dossier-list"></div>
+            </div>
+
+            <!-- 5. Opsiyonel Medya (Video / Kat Planı) -->
+            <div class="card">
+              <div class="section-head">
+                <div>
+                  <h2 class="section-title" style="font-size:17px;">5. Opsiyonel Video / 3D Tur / Kat Planı (Yoksa Boş Bırakın)</h2>
+                  <p style="font-size:12px;color:var(--muted);">Boş bırakılan alanlar detay sayfasında hiç gösterilmez (kırık veya sahte kat planı çıkmaz).</p>
+                </div>
+              </div>
+              <div class="grid-3">
+                <div class="field">
+                  <label>4K Video Turu URL (YouTube veya MP4)</label>
+                  <input type="text" id="v-video-url" class="input mono" placeholder="Boş bırakılırsa gizlenir" />
+                </div>
+                <div class="field">
+                  <label>3D Sanal Tur URL (Matterport vb.)</label>
+                  <input type="text" id="v-tour-url" class="input mono" placeholder="Boş bırakılırsa gizlenir" />
+                </div>
+                <div class="field">
+                  <label>Kat Planı Görsel URL (Varsa)</label>
+                  <input type="text" id="v-plan-url" class="input mono" placeholder="Boş bırakılırsa gizlenir" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 6. FOTOĞRAF YÜKLEME VE SIRALAMA -->
+            <div class="card" id="photos-section-card">
+              <div class="section-head">
+                <div>
+                  <h2 class="section-title" style="font-size:17px;">6. Villa Fotoğrafları & Sıralama (<span id="photo-count-lbl">0</span> Fotoğraf)</h2>
+                  <p style="font-size:12px;color:var(--muted);">40-45 fotoğrafı topluca veya WhatsApp'tan indirdiğiniz <strong>.zip</strong> dosyasını doğrudan aşağıya bırakın. Otomatik WebP'ye sıkıştırılır. Sürükleyerek veya numara yazarak sıralayın.</p>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <select id="upload-default-cat" class="input" style="width:auto;padding:6px 10px;font-size:13px;">
+                    <option value="exterior">Yükleme Kategorisi: Dış Cephe & Havuz</option>
+                    <option value="garden">Yükleme Kategorisi: Bahçe & Teras</option>
+                    <option value="living">Yükleme Kategorisi: Salon & Yaşam</option>
+                    <option value="kitchen">Yükleme Kategorisi: Mutfak</option>
+                    <option value="bedroom">Yükleme Kategorisi: Yatak Odası</option>
+                    <option value="bathroom">Yükleme Kategorisi: Banyo</option>
+                    <option value="other">Yükleme Kategorisi: Diğer</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="photo-need-save-note" style="display:none;padding:16px;background:var(--surface-low);border-radius:8px;color:var(--muted);">
+                Fotoğraf yüklemek için önce aşağıdaki <strong>"Villayı Kaydet"</strong> butonuna basarak villayı oluşturun (kaydeder kaydetmez fotoğraf yükleme alanı açılır).
+              </div>
+
+              <div id="photo-manager-wrap">
+                <input type="file" id="photo-file-input" multiple accept="image/*,.zip,application/zip" style="display:none;" />
+                <div id="photo-dropzone" class="dropzone">
+                  <div style="font-weight:600;font-size:15px;margin-bottom:4px;">Fotoğrafları veya WhatsApp .ZIP Dosyasını Buraya Sürükleyin</div>
+                  <div style="color:var(--muted);font-size:13px;">veya dosya seçmek için tıklayın (Tek seferde 100+ fotoğraf / .zip yükleyebilirsiniz)</div>
+                  <div id="upload-progress" class="mono" style="margin-top:10px;font-size:12px;color:var(--clay);display:none;"></div>
+                </div>
+
+                <!-- Gelişmiş Sıralama ve Toplu İşlem Çubuğu -->
+                <div class="photo-toolbar">
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                    <span style="font-size:12px;font-weight:600;color:var(--muted);margin-right:4px;">Hızlı Sırala:</span>
+                    <button type="button" class="btn btn-sm" id="sort-by-name-btn">Dosya Adı (A→Z)</button>
+                    <button type="button" class="btn btn-sm" id="sort-by-cat-btn">Kategoriye Göre Grupla</button>
+                    <button type="button" class="btn btn-sm" id="sort-landscape-btn">Yatay Kareler Önce</button>
+                    <button type="button" class="btn btn-sm" id="sort-reverse-btn">Ters Çevir</button>
+                  </div>
+
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                    <button type="button" class="btn btn-sm" id="select-all-photos-btn">Tümünü Seç</button>
+                    <select id="bulk-cat-select" class="input" style="width:auto;padding:4px 8px;font-size:12px;">
+                      <option value="">Seçililere Kategori Ata...</option>
+                      <option value="exterior">Dış Cephe & Havuz</option>
+                      <option value="garden">Bahçe & Teras</option>
+                      <option value="living">Salon & Yaşam</option>
+                      <option value="kitchen">Mutfak</option>
+                      <option value="bedroom">Yatak Odası</option>
+                      <option value="bathroom">Banyo</option>
+                      <option value="other">Diğer</option>
+                    </select>
+                    <button type="button" class="btn btn-sm btn-danger" id="bulk-delete-photos-btn">Seçilileri Sil</button>
+                  </div>
+                </div>
+
+                <div id="photo-grid" class="photo-grid"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sticky-save-bar">
+            <span id="save-status-lbl" style="font-size:13px;color:#E2E2E3;">Değişiklikleri kaydetmeyi unutmayın. İlk 5 fotoğraf detay sayfası üst vitrininde gösterilir.</span>
+            <div style="display:flex;gap:10px;">
+              <button type="button" id="save-villa-btn" class="btn btn-primary" style="padding:10px 22px;font-size:14px;">Villayı Kaydet</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: SETTINGS -->
+      <section id="tab-settings" style="display:none;">
+        <div class="section-head">
+          <h1 class="section-title">Döviz Kurları, İletişim & Tepekent Fiyat Endeksi</h1>
+          <button type="button" id="save-settings-btn" class="btn btn-primary">Ayarları Kaydet</button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:20px;">
+          <div class="card">
+            <h2 class="section-title" style="font-size:17px;margin-bottom:14px;">Döviz Çarpanları & Ana Sayfa Sayaçları</h2>
+            <div class="grid-3" style="margin-bottom:16px;">
+              <div class="field">
+                <label>1 USD = ? TRY (₺)</label>
+                <input type="number" step="0.01" id="set-rate-try" class="input mono" />
+              </div>
+              <div class="field">
+                <label>1 USD = ? EUR (€)</label>
+                <input type="number" step="0.001" id="set-rate-eur" class="input mono" />
+              </div>
+              <div class="field">
+                <label>Endeks Ort. m² Fiyatı (USD)</label>
+                <input type="number" id="set-avg-m2" class="input mono" />
+              </div>
+            </div>
+            <div class="grid-4">
+              <div class="field">
+                <label>Portföy Villa Sayacı</label>
+                <input type="text" id="set-stat-count" class="input mono" placeholder="1,040+" />
+              </div>
+              <div class="field">
+                <label>Planlı Bölge Sayacı</label>
+                <input type="text" id="set-stat-dist" class="input mono" placeholder="1" />
+              </div>
+              <div class="field">
+                <label>Temiz Dosya Oranı</label>
+                <input type="text" id="set-stat-clean" class="input mono" placeholder="100%" />
+              </div>
+              <div class="field">
+                <label>Ort. Yönetilen Kira Getirisi</label>
+                <input type="text" id="set-stat-yield" class="input mono" placeholder="6.4%" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="section-title" style="font-size:17px;margin-bottom:14px;">Genel İletişim & 4 Dil WhatsApp Masaları</h2>
+            <div class="grid-3" style="margin-bottom:16px;">
+              <div class="field">
+                <label>Ana Telefon (Görünür Metin)</label>
+                <input type="text" id="set-phone" class="input mono" />
+              </div>
+              <div class="field">
+                <label>Ana WhatsApp Numarası (Sadece Rakam, Ülke Kodlu)</label>
+                <input type="text" id="set-wa" class="input mono" placeholder="90532..." />
+              </div>
+              <div class="field">
+                <label>E-posta Adresi</label>
+                <input type="text" id="set-email" class="input mono" />
+              </div>
+            </div>
+            <div id="desks-editor" class="grid-2"></div>
+          </div>
+
+          <div class="card">
+            <div class="section-head">
+              <h2 class="section-title" style="font-size:17px;">Tepekent Fiyat Endeksi Tablosu (/about)</h2>
+              <button type="button" id="add-zone-btn" class="btn btn-sm">+ Bölge Satırı Ekle</button>
+            </div>
+            <div id="zones-editor"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: INQUIRIES -->
+      <section id="tab-inquiries" style="display:none;">
+        <div class="section-head">
+          <h1 class="section-title">Siteden Gelen Müşteri Talepleri</h1>
+          <button type="button" id="refresh-inq-btn" class="btn btn-sm">Yenile</button>
+        </div>
+        <div id="inquiries-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </section>
+
+      <!-- TAB 4: ACCOUNT -->
+      <section id="tab-account" style="display:none;">
+        <div class="card" style="max-width:520px;">
+          <h2 class="section-title" style="margin-bottom:14px;">Yönetici E-posta & Şifre Güncelle</h2>
+          <form id="password-form" style="display:flex;flex-direction:column;gap:12px;">
+            <div class="field">
+              <label>Yönetici E-posta</label>
+              <input type="email" id="acc-email" class="input" required />
+            </div>
+            <div class="field">
+              <label>Mevcut Şifre</label>
+              <input type="password" id="acc-cur-pass" class="input" required />
+            </div>
+            <div class="field">
+              <label>Yeni Şifre (En az 6 karakter)</label>
+              <input type="password" id="acc-new-pass" class="input" required minlength="6" />
+            </div>
+            <button type="submit" class="btn btn-primary" style="align-self:flex-start;">Şifreyi Güncelle</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    (function () {
+      let token = localStorage.getItem('lv_admin_token') || '';
+      let villas = [];
+      let currentVilla = null;
+      let editorLang = 'TR';
+      let i18nDraft = {
+        title_i18n: {},
+        badge_feature_i18n: {},
+        hero_card_subtitle_i18n: {},
+        summary_i18n: {},
+      };
+      let specsDraft = [];
+      let dossierDraft = [];
+      let photosDraft = [];
+      let selectedPhotoIds = new Set();
+      let settingsDraft = null;
+      let dragSrcPhotoId = null;
+
+      const CAT_LABELS = {
+        exterior: 'Dış Cephe & Havuz',
+        garden: 'Bahçe & Teras',
+        living: 'Salon & Yaşam',
+        kitchen: 'Mutfak',
+        bedroom: 'Yatak Odası',
+        bathroom: 'Banyo',
+        other: 'Diğer',
+      };
+      const CAT_ORDER = ['exterior', 'garden', 'living', 'kitchen', 'bedroom', 'bathroom', 'other'];
+
+      function toast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove('show'), 2800);
+      }
+
+      async function api(path, opts = {}) {
+        const headers = Object.assign({}, opts.headers || {});
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+        if (opts.body && !(opts.body instanceof FormData) && !headers['Content-Type']) {
+          headers['Content-Type'] = 'application/json';
+        }
+        const res = await fetch(path, Object.assign({}, opts, { headers }));
+        if (res.status === 401 && !path.includes('/auth/login')) {
+          showLogin();
+          throw new Error('Oturum süresi doldu');
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'İşlem başarısız');
+        return data;
+      }
+
+      function showLogin() {
+        document.getElementById('login-screen').style.display = 'flex';
+        document.getElementById('app-screen').style.display = 'none';
+      }
+
+      function showApp(user) {
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('app-screen').style.display = 'flex';
+        document.getElementById('admin-email-label').textContent = user.email;
+        document.getElementById('acc-email').value = user.email;
+        loadAll();
+      }
+
+      // Auth init
+      document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById('login-err');
+        errEl.style.display = 'none';
+        try {
+          const email = document.getElementById('login-email').value;
+          const password = document.getElementById('login-password').value;
+          const data = await api('/api/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ email, password }),
+          });
+          token = data.token;
+          localStorage.setItem('lv_admin_token', token);
+          showApp(data.user);
+        } catch (err) {
+          errEl.textContent = err.message;
+          errEl.style.display = 'block';
+        }
+      });
+
+      document.getElementById('logout-btn').addEventListener('click', async () => {
+        await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+        token = '';
+        localStorage.removeItem('lv_admin_token');
+        showLogin();
+      });
+
+      // Tabs
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.nav-tab').forEach((b) => b.classList.toggle('active', b === btn));
+          const target = btn.getAttribute('data-tab');
+          ['villas', 'settings', 'inquiries', 'account'].forEach((t) => {
+            document.getElementById('tab-' + t).style.display = t === target ? 'block' : 'none';
+          });
+        });
+      });
+
+      async function loadAll() {
+        await Promise.all([loadVillas(), loadSettings(), loadInquiries()]);
+      }
+
+      // ==================== VILLAS LIST ====================
+      async function loadVillas() {
+        const data = await api('/api/admin/villas');
+        villas = data.villas || [];
+        renderVillasList();
+      }
+
+      function statusBadge(st) {
+        if (st === 'published') return '<span class="badge badge-pub">Yayında</span>';
+        if (st === 'reserved') return '<span class="badge badge-res">Rezerve</span>';
+        if (st === 'sold') return '<span class="badge badge-sold">Satıldı</span>';
+        return '<span class="badge badge-draft">Taslak</span>';
+      }
+
+      function renderVillasList() {
+        const wrap = document.getElementById('villas-container');
+        if (!villas.length) {
+          wrap.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">Henüz kayıtlı villa yok. "+ Yeni Villa Ekle" ile başlayın.</div>';
+          return;
+        }
+        wrap.innerHTML = villas
+          .map((v, idx) => {
+            const title = v.title_i18n?.TR || v.title_i18n?.EN || v.slug;
+            const img = v.cover_thumb_url
+              ? `<img src="${v.cover_thumb_url}" class="villa-thumb" alt="" />`
+              : `<div class="villa-thumb" style="display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);">Foto Yok</div>`;
+            return `
+              <div class="villa-row">
+                ${img}
+                <div style="display:flex;flex-direction:column;gap:5px;">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span class="mono" style="font-size:12px;color:var(--muted);">${v.ref_code}</span>
+                    <strong class="serif" style="font-size:18px;">${escapeHtml(title)}</strong>
+                    ${statusBadge(v.status)}
+                    ${v.is_featured ? '<span class="badge badge-clay">Vitrin</span>' : ''}
+                    ${v.is_hero_card ? '<span class="badge badge-clay">Hero Kartı</span>' : ''}
+                  </div>
+                  <div class="mono" style="font-size:13px;color:var(--ink);">
+                    $${Number(v.price_usd || 0).toLocaleString('en-US')} · ${v.gross_m2} m² Brüt · ${v.land_m2} m² Arsa · ${v.bedrooms_label || v.bedrooms + ' Oda'} · <strong>${v.photo_count} Fotoğraf</strong>
+                  </div>
+                  <div class="mono" style="font-size:11px;color:var(--muted);">URL: /villa?s=${escapeHtml(v.slug)}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm" data-move-villa="${v.id}" data-dir="-1" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                  <button type="button" class="btn btn-sm" data-move-villa="${v.id}" data-dir="1" ${idx === villas.length - 1 ? 'disabled' : ''}>↓</button>
+                  <button type="button" class="btn btn-dark" data-edit-villa="${v.id}">Düzenle & Fotoğraflar</button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        wrap.querySelectorAll('[data-edit-villa]').forEach((b) => {
+          b.addEventListener('click', () => openVillaEditor(Number(b.getAttribute('data-edit-villa'))));
+        });
+        wrap.querySelectorAll('[data-move-villa]').forEach((b) => {
+          b.addEventListener('click', async () => {
+            const id = Number(b.getAttribute('data-move-villa'));
+            const dir = Number(b.getAttribute('data-dir'));
+            const idx = villas.findIndex((x) => x.id === id);
+            const target = idx + dir;
+            if (target < 0 || target >= villas.length) return;
+            const tmp = villas[idx];
+            villas[idx] = villas[target];
+            villas[target] = tmp;
+            renderVillasList();
+            await api('/api/admin/villas/reorder', {
+              method: 'PUT',
+              body: JSON.stringify({ villaIds: villas.map((x) => x.id) }),
+            });
+            toast('Portföy sırası güncellendi');
+          });
+        });
+      }
+
+      // ==================== VILLA EDITOR ====================
+      document.getElementById('new-villa-btn').addEventListener('click', () => openVillaEditor(null));
+      document.getElementById('back-to-list-btn').addEventListener('click', () => {
+        document.getElementById('villa-editor-view').style.display = 'none';
+        document.getElementById('villas-list-view').style.display = 'block';
+        loadVillas();
+      });
+
+      function defaultDossier() {
+        return [
+          {
+            title: { TR: 'SPK Resmî Değerleme', EN: 'SPK Official Valuation', RU: 'Официальная оценка SPK', AR: 'تقييم SPK الرسمي' },
+            subtitle: { TR: 'Bağımsız Lisanslı Ekspertiz Raporu', EN: 'Independent Licensed Appraisal Report', RU: 'Независимая экспертиза', AR: 'تقرير تقييم رسمي مستقل' },
+            status: { TR: 'Hazır', EN: 'Ready', RU: 'Готово', AR: 'جاهز' },
+          },
+          {
+            title: { TR: 'Tapu & Takyidat Kontrolü', EN: 'Tapu & Encumbrance Check', RU: 'Проверка Tapu и обременений', AR: 'فحص الطابو والرهون' },
+            subtitle: { TR: 'İpotek veya haciz kaydı yok', EN: 'Zero mortgages or liens', RU: 'Ипотеки и аресты отсутствуют', AR: 'لا توجد رهون أو حجوزات' },
+            status: { TR: 'Temiz', EN: 'Clear', RU: 'Чисто', AR: 'نظيف' },
+          },
+          {
+            title: { TR: 'Belediye İskan Belgesi', EN: 'Municipal İskan Permit', RU: 'Муниципальный İskan', AR: 'رخصة الإسكان البلدية' },
+            subtitle: { TR: 'Büyükçekmece Belediyesi', EN: 'Büyükçekmece Municipality', RU: 'Муниципалитет Бююкчекмедже', AR: 'بلدية بيوك جكمجة' },
+            status: { TR: 'Onaylı', EN: 'Approved', RU: 'Одобрено', AR: 'معتمد' },
+          },
+        ];
+      }
+
+      async function openVillaEditor(id) {
+        selectedPhotoIds.clear();
+        editorLang = 'TR';
+        updateLangTabsUI();
+
+        if (id) {
+          const data = await api('/api/admin/villas/' + id);
+          currentVilla = data.villa;
+        } else {
+          currentVilla = null;
+        }
+
+        document.getElementById('villas-list-view').style.display = 'none';
+        document.getElementById('villa-editor-view').style.display = 'block';
+
+        const v = currentVilla || {
+          ref_code: 'TP-' + (100 + villas.length + 1),
+          slug: '',
+          status: 'published',
+          price_usd: 1250000,
+          gross_m2: 550,
+          net_m2: 480,
+          land_m2: 2000,
+          zone: 'TEPEKENT ZONE B',
+          bedrooms: 5,
+          bedrooms_label: '5 + 1',
+          bathrooms: 6,
+          est_annual_rent_usd: 78000,
+          net_yield_pct: 6.24,
+          is_featured: true,
+          is_hero_card: false,
+          has_pool: true,
+          clean_file_verified: true,
+          citizenship_eligible: true,
+          listed_at_index: true,
+          show_yield_card: true,
+          video_url: '',
+          tour_3d_url: '',
+          floor_plan_url: '',
+          title_i18n: { TR: '', EN: '', RU: '', AR: '' },
+          badge_feature_i18n: { TR: 'Müstakil Havuz · Bahçe', EN: 'Private Pool · Garden', RU: 'Бассейн · Сад', AR: 'مسبح · حديقة' },
+          hero_card_subtitle_i18n: { TR: 'Müstakil Villalar, Temiz Dosya', EN: 'Private Villas, Clean File', RU: 'Частные виллы, Чистое досье', AR: 'فلل خاصة، ملف قانوني نظيف' },
+          summary_i18n: { TR: '', EN: '', RU: '', AR: '' },
+          specs_json: [],
+          dossier_json: defaultDossier(),
+          photos: [],
+        };
+
+        document.getElementById('editor-heading').textContent = currentVilla
+          ? 'Villa Düzenle — ' + (v.title_i18n?.TR || v.title_i18n?.EN || v.ref_code)
+          : 'Yeni Villa Oluştur';
+
+        document.getElementById('delete-villa-btn').style.display = currentVilla ? 'inline-flex' : 'none';
+
+        const prevLink = document.getElementById('preview-villa-link');
+        if (currentVilla) {
+          prevLink.style.display = 'inline-flex';
+          prevLink.href = 'http://localhost:4321/villa?s=' + encodeURIComponent(v.slug);
+        } else {
+          prevLink.style.display = 'none';
+        }
+
+        document.getElementById('v-ref').value = v.ref_code || '';
+        document.getElementById('v-slug').value = v.slug || '';
+        document.getElementById('v-status').value = v.status || 'published';
+        document.getElementById('v-price').value = v.price_usd || '';
+        document.getElementById('v-gross').value = v.gross_m2 || '';
+        document.getElementById('v-net').value = v.net_m2 || '';
+        document.getElementById('v-land').value = v.land_m2 || '';
+        document.getElementById('v-zone').value = v.zone || '';
+        document.getElementById('v-beds').value = v.bedrooms || '';
+        document.getElementById('v-beds-label').value = v.bedrooms_label || '';
+        document.getElementById('v-baths').value = v.bathrooms || '';
+        document.getElementById('v-rent').value = v.est_annual_rent_usd || '';
+        document.getElementById('v-yield').value = v.net_yield_pct || '';
+
+        document.getElementById('v-featured').checked = Boolean(v.is_featured);
+        document.getElementById('v-herocard').checked = Boolean(v.is_hero_card);
+        document.getElementById('v-pool').checked = Boolean(v.has_pool);
+        document.getElementById('v-clean').checked = Boolean(v.clean_file_verified);
+        document.getElementById('v-eligible').checked = Boolean(v.citizenship_eligible);
+        document.getElementById('v-index').checked = Boolean(v.listed_at_index);
+        document.getElementById('v-show-yield').checked = Boolean(v.show_yield_card);
+
+        document.getElementById('v-video-url').value = v.video_url || '';
+        document.getElementById('v-tour-url').value = v.tour_3d_url || '';
+        document.getElementById('v-plan-url').value = v.floor_plan_url || '';
+
+        i18nDraft = {
+          title_i18n: Object.assign({}, v.title_i18n || {}),
+          badge_feature_i18n: Object.assign({}, v.badge_feature_i18n || {}),
+          hero_card_subtitle_i18n: Object.assign({}, v.hero_card_subtitle_i18n || {}),
+          summary_i18n: Object.assign({}, v.summary_i18n || {}),
+        };
+        specsDraft = JSON.parse(JSON.stringify(Array.isArray(v.specs_json) ? v.specs_json : []));
+        dossierDraft = JSON.parse(JSON.stringify(Array.isArray(v.dossier_json) ? v.dossier_json : defaultDossier()));
+        photosDraft = JSON.parse(JSON.stringify(Array.isArray(v.photos) ? v.photos : []));
+
+        populateI18nInputs();
+        renderSpecsEditor();
+        renderDossierEditor();
+        renderPhotoManager();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // 4-Language Tab Sync
+      function flushI18nInputs() {
+        i18nDraft.title_i18n[editorLang] = document.getElementById('v-title-i18n').value;
+        i18nDraft.badge_feature_i18n[editorLang] = document.getElementById('v-badge-i18n').value;
+        i18nDraft.hero_card_subtitle_i18n[editorLang] = document.getElementById('v-herosub-i18n').value;
+        i18nDraft.summary_i18n[editorLang] = document.getElementById('v-summary-i18n').value;
+      }
+
+      function populateI18nInputs() {
+        document.getElementById('v-title-i18n').value = i18nDraft.title_i18n[editorLang] || '';
+        document.getElementById('v-badge-i18n').value = i18nDraft.badge_feature_i18n[editorLang] || '';
+        document.getElementById('v-herosub-i18n').value = i18nDraft.hero_card_subtitle_i18n[editorLang] || '';
+        document.getElementById('v-summary-i18n').value = i18nDraft.summary_i18n[editorLang] || '';
+      }
+
+      function updateLangTabsUI() {
+        document.querySelectorAll('#editor-lang-bar .lang-pill').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-elang') === editorLang);
+        });
+        document.querySelectorAll('.cur-lang-lbl').forEach((el) => (el.textContent = editorLang));
+      }
+
+      document.querySelectorAll('#editor-lang-bar .lang-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          flushI18nInputs();
+          editorLang = btn.getAttribute('data-elang');
+          updateLangTabsUI();
+          populateI18nInputs();
+          renderSpecsEditor();
+          renderDossierEditor();
+        });
+      });
+
+      // ==================== SPECS EDITOR (KEY FACTS) ====================
+      function renderSpecsEditor() {
+        const list = document.getElementById('specs-list');
+        if (!specsDraft.length) {
+          list.innerHTML = '<div style="padding:12px;color:var(--muted);font-size:13px;">Henüz özellik satırı yok. Yukarıdan otomatik oluşturabilir veya "+ Özellik Satırı Ekle" butonunu kullanabilirsiniz.</div>';
+          return;
+        }
+        list.innerHTML = specsDraft
+          .map((row, idx) => {
+            const lbl = row.label?.[editorLang] ?? row.label?.TR ?? row.label?.EN ?? '';
+            const val = row.value?.[editorLang] ?? row.value?.TR ?? row.value?.EN ?? '';
+            return `
+              <div class="spec-row">
+                <div style="display:flex;gap:4px;">
+                  <button type="button" class="btn btn-sm" data-spec-move="${idx}" data-dir="-1" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                  <button type="button" class="btn btn-sm" data-spec-move="${idx}" data-dir="1" ${idx === specsDraft.length - 1 ? 'disabled' : ''}>↓</button>
+                </div>
+                <input type="text" class="input" data-spec-lbl="${idx}" placeholder="Özellik Adı (${editorLang}) — Örn: Kat Dağılımı" value="${escapeAttr(lbl)}" />
+                <input type="text" class="input mono" data-spec-val="${idx}" placeholder="Değer (${editorLang}) — Örn: 3 Kat + Müştemilat" value="${escapeAttr(val)}" />
+                <label class="check-item" style="font-size:12px;"><input type="checkbox" data-spec-hl="${idx}" ${row.highlight ? 'checked' : ''} /> Vurgulu</label>
+                <button type="button" class="btn btn-sm btn-danger" data-spec-del="${idx}">×</button>
+              </div>
+            `;
+          })
+          .join('');
+
+        list.querySelectorAll('[data-spec-lbl]').forEach((inp) => {
+          inp.addEventListener('input', () => {
+            const i = Number(inp.getAttribute('data-spec-lbl'));
+            specsDraft[i].label = specsDraft[i].label || {};
+            specsDraft[i].label[editorLang] = inp.value;
+          });
+        });
+        list.querySelectorAll('[data-spec-val]').forEach((inp) => {
+          inp.addEventListener('input', () => {
+            const i = Number(inp.getAttribute('data-spec-val'));
+            specsDraft[i].value = specsDraft[i].value || {};
+            specsDraft[i].value[editorLang] = inp.value;
+          });
+        });
+        list.querySelectorAll('[data-spec-hl]').forEach((chk) => {
+          chk.addEventListener('change', () => {
+            const i = Number(chk.getAttribute('data-spec-hl'));
+            specsDraft[i].highlight = chk.checked;
+          });
+        });
+        list.querySelectorAll('[data-spec-move]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const i = Number(b.getAttribute('data-spec-move'));
+            const d = Number(b.getAttribute('data-dir'));
+            const t = i + d;
+            if (t < 0 || t >= specsDraft.length) return;
+            const tmp = specsDraft[i];
+            specsDraft[i] = specsDraft[t];
+            specsDraft[t] = tmp;
+            renderSpecsEditor();
+          });
+        });
+        list.querySelectorAll('[data-spec-del]').forEach((b) => {
+          b.addEventListener('click', () => {
+            specsDraft.splice(Number(b.getAttribute('data-spec-del')), 1);
+            renderSpecsEditor();
+          });
+        });
+      }
+
+      document.getElementById('add-spec-btn').addEventListener('click', () => {
+        specsDraft.push({ label: { TR: '', EN: '', RU: '', AR: '' }, value: { TR: '', EN: '', RU: '', AR: '' }, highlight: false });
+        renderSpecsEditor();
+      });
+
+      document.getElementById('autofill-specs-btn').addEventListener('click', () => {
+        const gross = Number(document.getElementById('v-gross').value || 0);
+        const net = Number(document.getElementById('v-net').value || 0);
+        const land = Number(document.getElementById('v-land').value || 0);
+        const bedsLbl = document.getElementById('v-beds-label').value || document.getElementById('v-beds').value;
+        const baths = document.getElementById('v-baths').value || '';
+        const price = Number(document.getElementById('v-price').value || 0);
+        const m2Price = gross > 0 && price > 0 ? '$' + Math.round(price / gross).toLocaleString('en-US') + ' / m²' : '';
+
+        specsDraft = [
+          {
+            label: { TR: 'Brüt / Net İç Kullanım', EN: 'Gross / Net Interior', RU: 'Общая / чистая площадь', AR: 'المساحة الإجمالية / الصافية' },
+            value: { TR: `${gross} m² / ${net} m²`, EN: `${gross} m² / ${net} m²`, RU: `${gross} м² / ${net} м²`, AR: `${gross} م² / ${net} م²` },
+            highlight: false,
+          },
+          {
+            label: { TR: 'Müstakil Arsa Payı', EN: 'Private Land Parcel', RU: 'Площадь участка', AR: 'مساحة الأرض الخاصة' },
+            value: { TR: `${land.toLocaleString('tr-TR')} m²`, EN: `${land.toLocaleString('en-US')} m²`, RU: `${land} м²`, AR: `${land} م²` },
+            highlight: false,
+          },
+          {
+            label: { TR: 'Oda / Banyo Sayısı', EN: 'Bedrooms / Bathrooms', RU: 'Спальни / ванные', AR: 'غرف النوم / الحمامات' },
+            value: { TR: `${bedsLbl} / ${baths} Banyo`, EN: `${bedsLbl} / ${baths}`, RU: `${bedsLbl} / ${baths}`, AR: `${bedsLbl} / ${baths}` },
+            highlight: false,
+          },
+        ];
+        if (m2Price) {
+          specsDraft.push({
+            label: { TR: 'm² Birim Fiyatı', EN: 'Price per m²', RU: 'Цена за м²', AR: 'سعر المتر المربع' },
+            value: { TR: m2Price, EN: m2Price, RU: m2Price, AR: m2Price },
+            highlight: false,
+          });
+        }
+        specsDraft.push({
+          label: { TR: 'Tapu Durumu', EN: 'Title Deed (Tapu)', RU: 'Титул собственности (Tapu)', AR: 'سند الملكية (الطابو)' },
+          value: { TR: 'Müstakil Tapu · Takyidatsız', EN: 'Freehold · Unencumbered', RU: 'Полная собственность · Без обременений', AR: 'ملكية حرة · خالٍ من الرهون' },
+          highlight: true,
+        });
+        renderSpecsEditor();
+        toast('Özellikler tablosu oluşturuldu');
+      });
+
+      const SPEC_PRESETS = {
+        floors: {
+          label: { TR: 'Kat Dağılımı', EN: 'Floor Distribution', RU: 'Этажность', AR: 'توزيع الطوابق' },
+          value: { TR: 'Zemin + 1. Kat + Çatı Piyesi', EN: 'Ground + First + Penthouse Level', RU: '3 этажа', AR: '3 طوابق' },
+        },
+        pool: {
+          label: { TR: 'Havuz & Teras', EN: 'Pool & Terrace', RU: 'Бассейн и терраса', AR: 'المسبح والتراس' },
+          value: { TR: 'Müstakil Yüzme Havuzu · Geniş Deck Teras', EN: 'Private Swimming Pool · Timber Deck', RU: 'Частный бассейн · Терраса', AR: 'مسبح خاص · تراس واسع' },
+        },
+        heating: {
+          label: { TR: 'Isıtma & İklimlendirme', EN: 'Heating & Cooling', RU: 'Отопление и климат', AR: 'التدفئة والتكييف' },
+          value: { TR: 'Yerden Isıtma · VRF Klima Altyapısı', EN: 'Underfloor Heating · VRF Climate', RU: 'Тёплый пол · Система VRF', AR: 'تدفئة أرضية · تكييف مركزي VRF' },
+        },
+        parking: {
+          label: { TR: 'Otopark', EN: 'Parking', RU: 'Парковка', AR: 'مواقف السيارات' },
+          value: { TR: '4 Araçlık Özel Otopark', EN: '4-Car Private Parking', RU: 'Парковка на 4 авто', AR: 'موقف خاص لـ 4 سيارات' },
+        },
+        annex: {
+          label: { TR: 'Müştemilat & Sosyal Alan', EN: 'Annex & Leisure', RU: 'Гостевой дом и досуг', AR: 'الملحق والترفيه' },
+          value: { TR: 'Bağımsız Müştemilat · Hobi / Bilardo Salonu', EN: 'Detached Staff Quarters · Lounge', RU: 'Отдельный блок · Лаунж', AR: 'ملحق مستقل · صالة ترفيه' },
+        },
+        security: {
+          label: { TR: 'Site & Güvenlik', EN: 'Community & Security', RU: 'Охрана комплекса', AR: 'الأمن والمجمع' },
+          value: { TR: 'Tepekent 7/24 Özel Güvenlikli Yerleşke', EN: 'Tepekent 24/7 Gated Security', RU: 'Круглосуточная охрана 24/7', AR: 'حراسة أمنية على مدار الساعة 24/7' },
+        },
+      };
+
+      document.querySelectorAll('[data-spec-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = SPEC_PRESETS[btn.getAttribute('data-spec-preset')];
+          if (p) {
+            specsDraft.push(JSON.parse(JSON.stringify(Object.assign({ highlight: false }, p))));
+            renderSpecsEditor();
+          }
+        });
+      });
+
+      // ==================== DOSSIER EDITOR ====================
+      function renderDossierEditor() {
+        const list = document.getElementById('dossier-list');
+        list.innerHTML = dossierDraft
+          .map((row, idx) => {
+            const t = row.title?.[editorLang] ?? row.title?.TR ?? '';
+            const s = row.subtitle?.[editorLang] ?? row.subtitle?.TR ?? '';
+            const st = row.status?.[editorLang] ?? row.status?.TR ?? '';
+            return `
+              <div class="dossier-row">
+                <div style="display:flex;gap:4px;">
+                  <button type="button" class="btn btn-sm" data-dos-move="${idx}" data-dir="-1" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                  <button type="button" class="btn btn-sm" data-dos-move="${idx}" data-dir="1" ${idx === dossierDraft.length - 1 ? 'disabled' : ''}>↓</button>
+                </div>
+                <input type="text" class="input" data-dos-t="${idx}" placeholder="Başlık (${editorLang})" value="${escapeAttr(t)}" />
+                <input type="text" class="input mono" data-dos-s="${idx}" placeholder="Alt Bilgi / Rapor No (${editorLang})" value="${escapeAttr(s)}" />
+                <input type="text" class="input" data-dos-st="${idx}" placeholder="Durum (${editorLang}) — Hazır" value="${escapeAttr(st)}" />
+                <button type="button" class="btn btn-sm btn-danger" data-dos-del="${idx}">×</button>
+              </div>
+            `;
+          })
+          .join('');
+
+        list.querySelectorAll('[data-dos-t]').forEach((inp) => {
+          inp.addEventListener('input', () => {
+            const i = Number(inp.getAttribute('data-dos-t'));
+            dossierDraft[i].title = dossierDraft[i].title || {};
+            dossierDraft[i].title[editorLang] = inp.value;
+          });
+        });
+        list.querySelectorAll('[data-dos-s]').forEach((inp) => {
+          inp.addEventListener('input', () => {
+            const i = Number(inp.getAttribute('data-dos-s'));
+            dossierDraft[i].subtitle = dossierDraft[i].subtitle || {};
+            dossierDraft[i].subtitle[editorLang] = inp.value;
+          });
+        });
+        list.querySelectorAll('[data-dos-st]').forEach((inp) => {
+          inp.addEventListener('input', () => {
+            const i = Number(inp.getAttribute('data-dos-st'));
+            dossierDraft[i].status = dossierDraft[i].status || {};
+            dossierDraft[i].status[editorLang] = inp.value;
+          });
+        });
+        list.querySelectorAll('[data-dos-move]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const i = Number(b.getAttribute('data-dos-move'));
+            const d = Number(b.getAttribute('data-dir'));
+            const target = i + d;
+            if (target < 0 || target >= dossierDraft.length) return;
+            const tmp = dossierDraft[i];
+            dossierDraft[i] = dossierDraft[target];
+            dossierDraft[target] = tmp;
+            renderDossierEditor();
+          });
+        });
+        list.querySelectorAll('[data-dos-del]').forEach((b) => {
+          b.addEventListener('click', () => {
+            dossierDraft.splice(Number(b.getAttribute('data-dos-del')), 1);
+            renderDossierEditor();
+          });
+        });
+      }
+
+      document.getElementById('add-dossier-btn').addEventListener('click', () => {
+        dossierDraft.push({ title: {}, subtitle: {}, status: { TR: 'Hazır', EN: 'Ready', RU: 'Готово', AR: 'جاهز' } });
+        renderDossierEditor();
+      });
+
+      // ==================== SAVE / DELETE VILLA ====================
+      document.getElementById('save-villa-btn').addEventListener('click', async () => {
+        flushI18nInputs();
+        const payload = {
+          ref_code: document.getElementById('v-ref').value.trim(),
+          slug: document.getElementById('v-slug').value.trim(),
+          status: document.getElementById('v-status').value,
+          price_usd: Number(document.getElementById('v-price').value || 0),
+          gross_m2: Number(document.getElementById('v-gross').value || 0),
+          net_m2: Number(document.getElementById('v-net').value || 0),
+          land_m2: Number(document.getElementById('v-land').value || 0),
+          zone: document.getElementById('v-zone').value.trim(),
+          bedrooms: Number(document.getElementById('v-beds').value || 0),
+          bedrooms_label: document.getElementById('v-beds-label').value.trim(),
+          bathrooms: Number(document.getElementById('v-baths').value || 0),
+          est_annual_rent_usd: Number(document.getElementById('v-rent').value || 0),
+          net_yield_pct: Number(document.getElementById('v-yield').value || 0),
+          is_featured: document.getElementById('v-featured').checked,
+          is_hero_card: document.getElementById('v-herocard').checked,
+          has_pool: document.getElementById('v-pool').checked,
+          clean_file_verified: document.getElementById('v-clean').checked,
+          citizenship_eligible: document.getElementById('v-eligible').checked,
+          listed_at_index: document.getElementById('v-index').checked,
+          show_yield_card: document.getElementById('v-show-yield').checked,
+          video_url: document.getElementById('v-video-url').value.trim(),
+          tour_3d_url: document.getElementById('v-tour-url').value.trim(),
+          floor_plan_url: document.getElementById('v-plan-url').value.trim(),
+          title_i18n: i18nDraft.title_i18n,
+          badge_feature_i18n: i18nDraft.badge_feature_i18n,
+          hero_card_subtitle_i18n: i18nDraft.hero_card_subtitle_i18n,
+          summary_i18n: i18nDraft.summary_i18n,
+          specs_json: specsDraft,
+          dossier_json: dossierDraft,
+        };
+
+        const btn = document.getElementById('save-villa-btn');
+        btn.disabled = true;
+        btn.textContent = 'Kaydediliyor...';
+        try {
+          if (currentVilla) {
+            const res = await api('/api/admin/villas/' + currentVilla.id, {
+              method: 'PUT',
+              body: JSON.stringify(payload),
+            });
+            currentVilla = res.villa;
+            toast('Villa güncellendi');
+          } else {
+            const created = await api('/api/admin/villas', {
+              method: 'POST',
+              body: JSON.stringify(payload),
+            });
+            toast('Villa oluşturuldu — şimdi fotoğrafları yükleyebilirsiniz');
+            await openVillaEditor(created.id);
+          }
+          document.getElementById('v-slug').value = currentVilla.slug;
+          const prevLink = document.getElementById('preview-villa-link');
+          prevLink.style.display = 'inline-flex';
+          prevLink.href = 'http://localhost:4321/villa?s=' + encodeURIComponent(currentVilla.slug);
+          renderPhotoManager();
+        } catch (err) {
+          toast('Hata: ' + err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Villayı Kaydet';
+        }
+      });
+
+      document.getElementById('delete-villa-btn').addEventListener('click', async () => {
+        if (!currentVilla) return;
+        if (!confirm('Bu villayı ve tüm fotoğraflarını kalıcı olarak silmek istediğinize emin misiniz?')) return;
+        await api('/api/admin/villas/' + currentVilla.id, { method: 'DELETE' });
+        toast('Villa silindi');
+        document.getElementById('villa-editor-view').style.display = 'none';
+        document.getElementById('villas-list-view').style.display = 'block';
+        loadVillas();
+      });
+
+      // ==================== PHOTO MANAGER & RICH SORTING ====================
+      function renderPhotoManager() {
+        const needSave = document.getElementById('photo-need-save-note');
+        const mgr = document.getElementById('photo-manager-wrap');
+        document.getElementById('photo-count-lbl').textContent = String(photosDraft.length);
+
+        if (!currentVilla) {
+          needSave.style.display = 'block';
+          mgr.style.display = 'none';
+          return;
+        }
+        needSave.style.display = 'none';
+        mgr.style.display = 'block';
+
+        const grid = document.getElementById('photo-grid');
+        if (!photosDraft.length) {
+          grid.innerHTML = '<div style="grid-column:1/-1;padding:18px;text-align:center;color:var(--muted);">Henüz fotoğraf yüklenmedi. Yukarıdaki alana fotoğrafları veya .zip arşivini bırakın.</div>';
+          return;
+        }
+
+        grid.innerHTML = photosDraft
+          .map((p, idx) => {
+            const checked = selectedPhotoIds.has(p.id) ? 'checked' : '';
+            const catOpts = Object.entries(CAT_LABELS)
+              .map(([k, v]) => `<option value="${k}" ${p.category === k ? 'selected' : ''}>${v}</option>`)
+              .join('');
+            return `
+              <div class="photo-card ${p.is_cover ? 'is-cover' : ''}" draggable="true" data-photo-card="${p.id}">
+                <div class="photo-img-wrap">
+                  <img src="${p.thumb_url}" alt="" loading="lazy" />
+                  <span class="photo-index-badge">#${idx + 1}</span>
+                  ${p.is_cover ? '<span class="photo-cover-badge">KAPAK</span>' : ''}
+                  <input type="checkbox" class="photo-select-chk" data-photo-chk="${p.id}" ${checked} />
+                </div>
+                <div class="photo-body">
+                  <div class="mono" style="font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeAttr(p.orig_name || '')}">
+                    ${escapeHtml(p.orig_name || 'photo-' + p.id)} (${p.width}×${p.height})
+                  </div>
+                  <select class="input" style="padding:4px 6px;font-size:11px;" data-photo-cat="${p.id}">
+                    ${catOpts}
+                  </select>
+                  <div class="photo-actions">
+                    <div style="display:flex;align-items:center;gap:3px;">
+                      <button type="button" class="btn btn-sm" title="En Başa Al" data-photo-top="${p.id}" style="padding:3px 6px;">⟪</button>
+                      <button type="button" class="btn btn-sm" title="Sola Taşı" data-photo-step="${p.id}" data-dir="-1" style="padding:3px 6px;">←</button>
+                      <input type="number" min="1" max="${photosDraft.length}" value="${idx + 1}" class="order-input" title="Sıra numarası yazıp Enter'a basın" data-photo-pos="${p.id}" />
+                      <button type="button" class="btn btn-sm" title="Sağa Taşı" data-photo-step="${p.id}" data-dir="1" style="padding:3px 6px;">→</button>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:3px;">
+                      <button type="button" class="btn btn-sm ${p.is_cover ? 'btn-sage' : ''}" title="Kapak Fotoğrafı Yap" data-photo-cover="${p.id}" style="padding:3px 7px;">★</button>
+                      <button type="button" class="btn btn-sm btn-danger" title="Sil" data-photo-del="${p.id}" style="padding:3px 7px;">×</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        // Drag & Drop events
+        grid.querySelectorAll('[data-photo-card]').forEach((card) => {
+          const pid = Number(card.getAttribute('data-photo-card'));
+          card.addEventListener('dragstart', (e) => {
+            dragSrcPhotoId = pid;
+            card.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+          });
+          card.addEventListener('dragend', () => {
+            dragSrcPhotoId = null;
+            card.classList.remove('dragging');
+            grid.querySelectorAll('.drag-target').forEach((el) => el.classList.remove('drag-target'));
+          });
+          card.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            if (dragSrcPhotoId && dragSrcPhotoId !== pid) card.classList.add('drag-target');
+          });
+          card.addEventListener('dragleave', () => card.classList.remove('drag-target'));
+          card.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            card.classList.remove('drag-target');
+            if (!dragSrcPhotoId || dragSrcPhotoId === pid) return;
+            const fromIdx = photosDraft.findIndex((x) => x.id === dragSrcPhotoId);
+            const toIdx = photosDraft.findIndex((x) => x.id === pid);
+            if (fromIdx === -1 || toIdx === -1) return;
+            const [moved] = photosDraft.splice(fromIdx, 1);
+            photosDraft.splice(toIdx, 0, moved);
+            await persistPhotoOrder();
+          });
+        });
+
+        // Checkboxes
+        grid.querySelectorAll('[data-photo-chk]').forEach((chk) => {
+          chk.addEventListener('change', () => {
+            const pid = Number(chk.getAttribute('data-photo-chk'));
+            if (chk.checked) selectedPhotoIds.add(pid);
+            else selectedPhotoIds.delete(pid);
+          });
+        });
+
+        // Category change
+        grid.querySelectorAll('[data-photo-cat]').forEach((sel) => {
+          sel.addEventListener('change', async () => {
+            const pid = Number(sel.getAttribute('data-photo-cat'));
+            const p = photosDraft.find((x) => x.id === pid);
+            if (p) p.category = sel.value;
+            await api('/api/admin/photos/' + pid, {
+              method: 'PUT',
+              body: JSON.stringify({ category: sel.value }),
+            });
+            toast('Kategori güncellendi');
+          });
+        });
+
+        // Move to #1
+        grid.querySelectorAll('[data-photo-top]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const pid = Number(btn.getAttribute('data-photo-top'));
+            const idx = photosDraft.findIndex((x) => x.id === pid);
+            if (idx > 0) {
+              const [moved] = photosDraft.splice(idx, 1);
+              photosDraft.unshift(moved);
+              await persistPhotoOrder();
+            }
+          });
+        });
+
+        // Step left/right
+        grid.querySelectorAll('[data-photo-step]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const pid = Number(btn.getAttribute('data-photo-step'));
+            const dir = Number(btn.getAttribute('data-dir'));
+            const idx = photosDraft.findIndex((x) => x.id === pid);
+            const target = idx + dir;
+            if (target < 0 || target >= photosDraft.length) return;
+            const tmp = photosDraft[idx];
+            photosDraft[idx] = photosDraft[target];
+            photosDraft[target] = tmp;
+            await persistPhotoOrder();
+          });
+        });
+
+        // Direct numeric position jump
+        grid.querySelectorAll('[data-photo-pos]').forEach((inp) => {
+          const applyJump = async () => {
+            const pid = Number(inp.getAttribute('data-photo-pos'));
+            const fromIdx = photosDraft.findIndex((x) => x.id === pid);
+            let toIdx = Math.max(0, Math.min(photosDraft.length - 1, Number(inp.value) - 1));
+            if (fromIdx !== -1 && fromIdx !== toIdx) {
+              const [moved] = photosDraft.splice(fromIdx, 1);
+              photosDraft.splice(toIdx, 0, moved);
+              await persistPhotoOrder();
+            }
+          };
+          inp.addEventListener('change', applyJump);
+        });
+
+        // Set Cover
+        grid.querySelectorAll('[data-photo-cover]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const pid = Number(btn.getAttribute('data-photo-cover'));
+            photosDraft.forEach((p) => (p.is_cover = p.id === pid));
+            await persistPhotoOrder(pid);
+            toast('Kapak fotoğrafı seçildi');
+          });
+        });
+
+        // Delete single
+        grid.querySelectorAll('[data-photo-del]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const pid = Number(btn.getAttribute('data-photo-del'));
+            await api('/api/admin/photos/' + pid, { method: 'DELETE' });
+            photosDraft = photosDraft.filter((p) => p.id !== pid);
+            if (photosDraft.length && !photosDraft.some((p) => p.is_cover)) {
+              photosDraft[0].is_cover = true;
+            }
+            selectedPhotoIds.delete(pid);
+            renderPhotoManager();
+            toast('Fotoğraf silindi');
+          });
+        });
+      }
+
+      async function persistPhotoOrder(explicitCoverId) {
+        if (!currentVilla) return;
+        renderPhotoManager();
+        const coverId = explicitCoverId || photosDraft.find((p) => p.is_cover)?.id || photosDraft[0]?.id;
+        const res = await api(`/api/admin/villas/${currentVilla.id}/photos/reorder`, {
+          method: 'PUT',
+          body: JSON.stringify({ photoIds: photosDraft.map((p) => p.id), coverId }),
+        });
+        photosDraft = res.photos;
+        renderPhotoManager();
+      }
+
+      // Quick Bulk Sort Buttons
+      document.getElementById('sort-by-name-btn').addEventListener('click', async () => {
+        photosDraft.sort((a, b) => (a.orig_name || '').localeCompare(b.orig_name || '', undefined, { numeric: true, sensitivity: 'base' }));
+        await persistPhotoOrder();
+        toast('Dosya adına göre (A→Z) sıralandı');
+      });
+
+      document.getElementById('sort-by-cat-btn').addEventListener('click', async () => {
+        photosDraft.sort((a, b) => CAT_ORDER.indexOf(a.category) - CAT_ORDER.indexOf(b.category));
+        await persistPhotoOrder();
+        toast('Kategorilere göre gruplandı');
+      });
+
+      document.getElementById('sort-landscape-btn').addEventListener('click', async () => {
+        photosDraft.sort((a, b) => (b.width / (b.height || 1)) - (a.width / (a.height || 1)));
+        await persistPhotoOrder();
+        toast('Yatay fotoğraflar öne alındı');
+      });
+
+      document.getElementById('sort-reverse-btn').addEventListener('click', async () => {
+        photosDraft.reverse();
+        await persistPhotoOrder();
+        toast('Sıralama ters çevrildi');
+      });
+
+      document.getElementById('select-all-photos-btn').addEventListener('click', () => {
+        if (selectedPhotoIds.size === photosDraft.length) {
+          selectedPhotoIds.clear();
+        } else {
+          photosDraft.forEach((p) => selectedPhotoIds.add(p.id));
+        }
+        renderPhotoManager();
+      });
+
+      document.getElementById('bulk-cat-select').addEventListener('change', async (e) => {
+        const cat = e.target.value;
+        e.target.value = '';
+        if (!cat || !selectedPhotoIds.size || !currentVilla) return;
+        const ids = Array.from(selectedPhotoIds);
+        await api(`/api/admin/villas/${currentVilla.id}/photos/bulk-category`, {
+          method: 'POST',
+          body: JSON.stringify({ photoIds: ids, category: cat }),
+        });
+        photosDraft.forEach((p) => {
+          if (selectedPhotoIds.has(p.id)) p.category = cat;
+        });
+        renderPhotoManager();
+        toast(`${ids.length} fotoğrafın kategorisi güncellendi`);
+      });
+
+      document.getElementById('bulk-delete-photos-btn').addEventListener('click', async () => {
+        if (!selectedPhotoIds.size || !currentVilla) return toast('Önce fotoğraf seçin');
+        if (!confirm(`Seçili ${selectedPhotoIds.size} fotoğrafı silmek istediğinize emin misiniz?`)) return;
+        const ids = Array.from(selectedPhotoIds);
+        await api(`/api/admin/villas/${currentVilla.id}/photos/bulk-delete`, {
+          method: 'POST',
+          body: JSON.stringify({ photoIds: ids }),
+        });
+        photosDraft = photosDraft.filter((p) => !selectedPhotoIds.has(p.id));
+        if (photosDraft.length && !photosDraft.some((p) => p.is_cover)) photosDraft[0].is_cover = true;
+        selectedPhotoIds.clear();
+        renderPhotoManager();
+        toast(`${ids.length} fotoğraf silindi`);
+      });
+
+      // Upload Dropzone
+      const dropzone = document.getElementById('photo-dropzone');
+      const fileInput = document.getElementById('photo-file-input');
+
+      dropzone.addEventListener('click', () => fileInput.click());
+      dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        if (e.dataTransfer.files?.length) uploadFiles(e.dataTransfer.files);
+      });
+      fileInput.addEventListener('change', () => {
+        if (fileInput.files?.length) uploadFiles(fileInput.files);
+        fileInput.value = '';
+      });
+
+      async function uploadFiles(fileList) {
+        if (!currentVilla) return;
+        const prog = document.getElementById('upload-progress');
+        prog.style.display = 'block';
+        const files = Array.from(fileList);
+        const cat = document.getElementById('upload-default-cat').value;
+
+        // Upload in batches of 8 (or single .zip) so 45 photos stream smoothly with live progress
+        let totalUploaded = 0;
+        const batchSize = files.some((f) => /\.zip$/i.test(f.name)) ? 1 : 8;
+
+        for (let i = 0; i < files.length; i += batchSize) {
+          const slice = files.slice(i, i + batchSize);
+          prog.textContent = `İşleniyor ve WebP'ye dönüştürülüyor... (${Math.min(i + slice.length, files.length)} / ${files.length} dosya)`;
+          const fd = new FormData();
+          fd.append('category', cat);
+          slice.forEach((f) => fd.append('files', f));
+          try {
+            const res = await api(`/api/admin/villas/${currentVilla.id}/photos`, {
+              method: 'POST',
+              body: fd,
+            });
+            totalUploaded += res.uploaded || 0;
+            photosDraft.push(...(res.photos || []));
+            renderPhotoManager();
+          } catch (err) {
+            toast('Yükleme hatası: ' + err.message);
+          }
+        }
+
+        prog.style.display = 'none';
+        toast(`${totalUploaded} fotoğraf başarıyla eklendi`);
+      }
+
+      // ==================== SETTINGS ====================
+      async function loadSettings() {
+        const data = await api('/api/admin/settings');
+        settingsDraft = data.settings;
+        renderSettings();
+      }
+
+      function renderSettings() {
+        if (!settingsDraft) return;
+        document.getElementById('set-rate-try').value = settingsDraft.rates?.TRY ?? 36;
+        document.getElementById('set-rate-eur').value = settingsDraft.rates?.EUR ?? 0.92;
+        document.getElementById('set-avg-m2').value = settingsDraft.price_index?.avg_m2_usd ?? 2210;
+
+        document.getElementById('set-stat-count').value = settingsDraft.stats?.portfolio_count ?? '1,040+';
+        document.getElementById('set-stat-dist').value = settingsDraft.stats?.district_count ?? '1';
+        document.getElementById('set-stat-clean').value = settingsDraft.stats?.clean_file_pct ?? '100%';
+        document.getElementById('set-stat-yield').value = settingsDraft.stats?.avg_yield ?? '6.4%';
+
+        document.getElementById('set-phone').value = settingsDraft.contact?.main_phone ?? '';
+        document.getElementById('set-wa').value = settingsDraft.contact?.main_whatsapp ?? '';
+        document.getElementById('set-email').value = settingsDraft.contact?.email ?? '';
+
+        const desks = settingsDraft.contact?.desks || [];
+        document.getElementById('desks-editor').innerHTML = desks
+          .map(
+            (d, i) => `
+            <div style="padding:12px;background:var(--surface-low);border-radius:8px;display:flex;flex-direction:column;gap:8px;">
+              <strong class="mono" style="font-size:12px;color:var(--clay);">${escapeHtml(d.label)} (${d.lang})</strong>
+              <div class="grid-2">
+                <div class="field"><label>Danışman Adı</label><input class="input" data-desk-adv="${i}" value="${escapeAttr(d.advisor)}" /></div>
+                <div class="field"><label>WhatsApp No</label><input class="input mono" data-desk-wa="${i}" value="${escapeAttr(d.whatsapp)}" /></div>
+              </div>
+            </div>`
+          )
+          .join('');
+
+        renderZonesEditor();
+      }
+
+      function renderZonesEditor() {
+        const zones = settingsDraft.price_index?.zones || [];
+        const wrap = document.getElementById('zones-editor');
+        wrap.innerHTML = zones
+          .map(
+            (z, i) => `
+            <div class="dossier-row" style="grid-template-columns:1.5fr 0.8fr 0.9fr 0.7fr 0.7fr auto;">
+              <input class="input" data-z-tr="${i}" placeholder="Bölge Adı (TR)" value="${escapeAttr(z.name?.TR || z.name?.EN || '')}" />
+              <input class="input mono" data-z-plot="${i}" placeholder="Tipik Arsa" value="${escapeAttr(z.plot)}" />
+              <input class="input mono" data-z-pm2="${i}" placeholder="$2,210 / m²" value="${escapeAttr(z.price_m2)}" />
+              <input class="input mono" data-z-chg="${i}" placeholder="+7.2%" value="${escapeAttr(z.change_12m)}" />
+              <input class="input mono" data-z-yld="${i}" placeholder="6.4%" value="${escapeAttr(z.net_yield)}" />
+              <button type="button" class="btn btn-sm btn-danger" data-z-del="${i}">×</button>
+            </div>`
+          )
+          .join('');
+
+        wrap.querySelectorAll('[data-z-tr]').forEach((inp) => {
+          inp.addEventListener('input', () => {
+            const i = Number(inp.getAttribute('data-z-tr'));
+            zones[i].name = zones[i].name || {};
+            zones[i].name.TR = inp.value;
+            if (!zones[i].name.EN) zones[i].name.EN = inp.value;
+          });
+        });
+        wrap.querySelectorAll('[data-z-plot]').forEach((inp) => inp.addEventListener('input', () => (zones[Number(inp.getAttribute('data-z-plot'))].plot = inp.value)));
+        wrap.querySelectorAll('[data-z-pm2]').forEach((inp) => inp.addEventListener('input', () => (zones[Number(inp.getAttribute('data-z-pm2'))].price_m2 = inp.value)));
+        wrap.querySelectorAll('[data-z-chg]').forEach((inp) => inp.addEventListener('input', () => (zones[Number(inp.getAttribute('data-z-chg'))].change_12m = inp.value)));
+        wrap.querySelectorAll('[data-z-yld]').forEach((inp) => inp.addEventListener('input', () => (zones[Number(inp.getAttribute('data-z-yld'))].net_yield = inp.value)));
+        wrap.querySelectorAll('[data-z-del]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            zones.splice(Number(btn.getAttribute('data-z-del')), 1);
+            renderZonesEditor();
+          });
+        });
+      }
+
+      document.getElementById('add-zone-btn').addEventListener('click', () => {
+        settingsDraft.price_index = settingsDraft.price_index || { zones: [] };
+        settingsDraft.price_index.zones.push({
+          name: { TR: 'Yeni Bölge', EN: 'New Zone' },
+          plot: '2,000 m²',
+          price_m2: '$2,100 / m²',
+          change_12m: '+6.5%',
+          net_yield: '6.3%',
+        });
+        renderZonesEditor();
+      });
+
+      document.getElementById('save-settings-btn').addEventListener('click', async () => {
+        settingsDraft.rates = {
+          TRY: Number(document.getElementById('set-rate-try').value || 36),
+          EUR: Number(document.getElementById('set-rate-eur').value || 0.92),
+        };
+        settingsDraft.price_index.avg_m2_usd = Number(document.getElementById('set-avg-m2').value || 2210);
+        settingsDraft.stats = {
+          portfolio_count: document.getElementById('set-stat-count').value,
+          district_count: document.getElementById('set-stat-dist').value,
+          clean_file_pct: document.getElementById('set-stat-clean').value,
+          avg_yield: document.getElementById('set-stat-yield').value,
+        };
+        settingsDraft.contact.main_phone = document.getElementById('set-phone').value;
+        settingsDraft.contact.main_whatsapp = document.getElementById('set-wa').value;
+        settingsDraft.contact.email = document.getElementById('set-email').value;
+        document.querySelectorAll('[data-desk-adv]').forEach((inp) => {
+          settingsDraft.contact.desks[Number(inp.getAttribute('data-desk-adv'))].advisor = inp.value;
+        });
+        document.querySelectorAll('[data-desk-wa]').forEach((inp) => {
+          settingsDraft.contact.desks[Number(inp.getAttribute('data-desk-wa'))].whatsapp = inp.value;
+        });
+
+        await api('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ settings: settingsDraft }) });
+        toast('Site ayarları ve kurlar güncellendi');
+      });
+
+      // ==================== INQUIRIES ====================
+      async function loadInquiries() {
+        const data = await api('/api/admin/inquiries');
+        const list = data.inquiries || [];
+        const newCnt = list.filter((x) => x.status === 'new').length;
+        document.getElementById('inq-badge').textContent = newCnt ? `(${newCnt})` : '';
+        const wrap = document.getElementById('inquiries-list');
+        if (!list.length) {
+          wrap.innerHTML = '<div class="card" style="color:var(--muted);">Henüz iletişim formundan gelen talep yok.</div>';
+          return;
+        }
+        wrap.innerHTML = list
+          .map(
+            (q) => `
+            <div class="card" style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap;">
+              <div style="display:flex;flex-direction:column;gap:4px;">
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <strong>${escapeHtml(q.full_name || 'İsimsiz')}</strong>
+                  <span class="mono" style="font-size:12px;color:var(--clay);">${escapeHtml(q.contact_info)}</span>
+                  <span class="badge ${q.status === 'new' ? 'badge-pub' : 'badge-draft'}">${q.status === 'new' ? 'Yeni' : 'Görüşüldü'}</span>
+                  <span class="mono" style="font-size:11px;color:var(--muted);">${new Date(q.created_at).toLocaleString('tr-TR')}</span>
+                </div>
+                ${q.villa_ref ? `<div class="mono" style="font-size:12px;">Referans: ${escapeHtml(q.villa_ref)} · Dil: ${escapeHtml(q.preferred_lang)}</div>` : ''}
+                <p style="margin-top:4px;color:var(--ink);">${escapeHtml(q.message)}</p>
+              </div>
+              <div style="display:flex;gap:6px;">
+                ${q.status === 'new' ? `<button class="btn btn-sm" data-inq-done="${q.id}">Görüşüldü İşaretle</button>` : ''}
+                <button class="btn btn-sm btn-danger" data-inq-del="${q.id}">Sil</button>
+              </div>
+            </div>`
+          )
+          .join('');
+
+        wrap.querySelectorAll('[data-inq-done]').forEach((b) =>
+          b.addEventListener('click', async () => {
+            await api('/api/admin/inquiries/' + b.getAttribute('data-inq-done'), {
+              method: 'PUT',
+              body: JSON.stringify({ status: 'contacted' }),
+            });
+            loadInquiries();
+          })
+        );
+        wrap.querySelectorAll('[data-inq-del]').forEach((b) =>
+          b.addEventListener('click', async () => {
+            await api('/api/admin/inquiries/' + b.getAttribute('data-inq-del'), { method: 'DELETE' });
+            loadInquiries();
+          })
+        );
+      }
+
+      document.getElementById('refresh-inq-btn').addEventListener('click', loadInquiries);
+
+      // ==================== PASSWORD ====================
+      document.getElementById('password-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await api('/api/admin/password', {
+            method: 'PUT',
+            body: JSON.stringify({
+              newEmail: document.getElementById('acc-email').value,
+              currentPassword: document.getElementById('acc-cur-pass').value,
+              newPassword: document.getElementById('acc-new-pass').value,
+            }),
+          });
+          document.getElementById('acc-cur-pass').value = '';
+          document.getElementById('acc-new-pass').value = '';
+          toast('Hesap bilgileri güncellendi');
+        } catch (err) {
+          toast('Hata: ' + err.message);
+        }
+      });
+
+      function escapeHtml(s) {
+        return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+      function escapeAttr(s) {
+        return escapeHtml(s);
+      }
+
+      // Check existing session
+      api('/api/auth/me')
+        .then((d) => showApp(d.user))
+        .catch(() => showLogin());
+    })();
+  </script>
+</body>
+</html>

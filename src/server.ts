@@ -1,0 +1,640 @@
+import Fastify, { type FastifyRequest } from 'fastify';
+import cors from '@fastify/cors';
+import cookie from '@fastify/cookie';
+import multipart from '@fastify/multipart';
+import fastifyStatic from '@fastify/static';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { initDb, query } from './db.js';
+import { hashPassword, requireAdmin, signToken, verifyPassword, verifyToken } from './auth.js';
+import { extractImagesFromZip, getUploadsDir, processImageBuffer, removeUploadedFile } from './media.js';
+import { DEFAULT_SETTINGS, runSeed } from './seed.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function slugify(s: string): string {
+  const map: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', İ: 'i', ö: 'o', ş: 's', ü: 'u' };
+  return s
+    .replace(/[çğıİöşü]/gi, (m) => map[m.toLowerCase()] || m)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'villa';
+}
+
+function getBaseUrl(req: FastifyRequest): string {
+  if (process.env.PUBLIC_BASE_URL) {
+    return process.env.PUBLIC_BASE_URL.replace(/\/+$/, '');
+  }
+  const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || req.protocol || 'http';
+  const host = (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim() || req.headers.host || 'localhost:4000';
+  return `${proto}://${host}`;
+}
+
+function absUrl(base: string, u: string): string {
+  if (!u) return '';
+  if (u.startsWith('http://') || u.startsWith('https://')) return u;
+  return `${base}${u.startsWith('/') ? '' : '/'}${u}`;
+}
+
+function formatPhoto(base: string, p: any) {
+  return {
+    ...p,
+    thumb_url: absUrl(base, p.thumb_url),
+    full_url: absUrl(base, p.full_url),
+  };
+}
+
+function formatVilla(base: string, v: any, photos: any[]) {
+  const formattedPhotos = photos.map((p) => formatPhoto(base, p));
+  const cover = formattedPhotos.find((p) => p.is_cover) || formattedPhotos[0] || null;
+  return {
+    ...v,
+    net_yield_pct: Number(v.net_yield_pct || 0),
+    floor_plan_url: absUrl(base, v.floor_plan_url || ''),
+    cover_thumb_url: cover ? cover.thumb_url : '',
+    cover_full_url: cover ? cover.full_url : '',
+    photo_count: formattedPhotos.length,
+    photos: formattedPhotos,
+  };
+}
+
+async function getSettings() {
+  const res = await query<{ value: any }>('SELECT value FROM site_settings WHERE key = $1', ['general']);
+  return res.rows[0]?.value || DEFAULT_SETTINGS;
+}
+
+async function start() {
+  await initDb();
+  await runSeed();
+
+  const app = Fastify({
+    logger: false,
+    trustProxy: true,
+    bodyLimit: 25 * 1024 * 1024,
+  });
+
+  await app.register(cors, {
+    origin: process.env.CORS_ORIGIN && process.env.CORS_ORIGIN !== '*' ? process.env.CORS_ORIGIN.split(',') : true,
+    credentials: true,
+  });
+
+  await app.register(cookie);
+
+  await app.register(multipart, {
+    limits: {
+      fileSize: 250 * 1024 * 1024, // up to 250 MB WhatsApp .zip
+      files: 120,
+    },
+  });
+
+  await app.register(fastifyStatic, {
+    root: getUploadsDir(),
+    prefix: '/uploads/',
+    setHeaders(res) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+    },
+  });
+
+  // Healthcheck
+  app.get('/api/health', async () => ({ ok: true, time: new Date().toISOString() }));
+
+  // Serve Admin Panel UI
+  app.get('/admin', async (_req, reply) => {
+    const htmlPath = path.join(__dirname, 'admin-ui.html');
+    const html = fs.readFileSync(htmlPath, 'utf-8');
+    return reply.type('text/html; charset=utf-8').send(html);
+  });
+  app.get('/admin/', async (_req, reply) => reply.redirect('/admin'));
+
+  // ==================== AUTH ====================
+  app.post('/api/auth/login', async (req, reply) => {
+    const { email, password } = (req.body as any) || {};
+    if (!email || !password) return reply.code(400).send({ error: 'E-posta ve sifre gerekli.' });
+
+    const res = await query<{ id: number; email: string; password_hash: string }>(
+      'SELECT id, email, password_hash FROM users WHERE email = $1',
+      [String(email).trim().toLowerCase()]
+    );
+    const user = res.rows[0];
+    if (!user || !verifyPassword(String(password), user.password_hash)) {
+      return reply.code(401).send({ error: 'E-posta veya sifre hatali.' });
+    }
+
+    const token = signToken({ uid: user.id, email: user.email });
+    reply.setCookie('lv_admin_token', token, {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 24 * 14,
+    });
+    return { token, user: { id: user.id, email: user.email } };
+  });
+
+  app.post('/api/auth/logout', async (_req, reply) => {
+    reply.clearCookie('lv_admin_token', { path: '/' });
+    return { ok: true };
+  });
+
+  app.get('/api/auth/me', async (req, reply) => {
+    const token = req.headers.authorization?.startsWith('Bearer ')
+      ? req.headers.authorization.slice(7).trim()
+      : req.cookies?.lv_admin_token || '';
+    const user = token ? verifyToken(token) : null;
+    if (!user) return reply.code(401).send({ error: 'Oturum yok' });
+    return { user: { id: user.uid, email: user.email } };
+  });
+
+  app.put('/api/admin/password', { preHandler: requireAdmin }, async (req, reply) => {
+    const { currentPassword, newPassword, newEmail } = (req.body as any) || {};
+    const admin = (req as any).adminUser;
+    const res = await query<{ id: number; email: string; password_hash: string }>(
+      'SELECT id, email, password_hash FROM users WHERE id = $1',
+      [admin.uid]
+    );
+    const user = res.rows[0];
+    if (!user || !verifyPassword(String(currentPassword || ''), user.password_hash)) {
+      return reply.code(400).send({ error: 'Mevcut sifre yanlis.' });
+    }
+    if (!newPassword || String(newPassword).length < 6) {
+      return reply.code(400).send({ error: 'Yeni sifre en az 6 karakter olmali.' });
+    }
+    const emailToSave = newEmail ? String(newEmail).trim().toLowerCase() : user.email;
+    await query('UPDATE users SET email = $1, password_hash = $2 WHERE id = $3', [
+      emailToSave,
+      hashPassword(String(newPassword)),
+      user.id,
+    ]);
+    return { ok: true, email: emailToSave };
+  });
+
+  // ==================== PUBLIC API ====================
+  app.get('/api/public/bootstrap', async (req) => {
+    const base = getBaseUrl(req);
+    const settings = await getSettings();
+    const vRes = await query(
+      `SELECT * FROM villas WHERE status IN ('published', 'reserved', 'sold') ORDER BY sort_order ASC, id ASC`
+    );
+    const pRes = await query(`SELECT * FROM villa_photos ORDER BY sort_order ASC, id ASC`);
+    const byVilla = new Map<number, any[]>();
+    for (const p of pRes.rows) {
+      const list = byVilla.get(p.villa_id) || [];
+      list.push(p);
+      byVilla.set(p.villa_id, list);
+    }
+    const villas = vRes.rows.map((v) => formatVilla(base, v, byVilla.get(v.id) || []));
+    return { settings, villas };
+  });
+
+  app.get('/api/public/villas/:key', async (req, reply) => {
+    const base = getBaseUrl(req);
+    const key = String((req.params as any).key || '').trim().toLowerCase();
+    const isNum = /^\d+$/.test(key);
+    const vRes = await query(
+      `SELECT * FROM villas
+       WHERE status IN ('published', 'reserved', 'sold')
+         AND (LOWER(slug) = $1 OR LOWER(ref_code) = $1 ${isNum ? 'OR id = ' + Number(key) : ''})
+       LIMIT 1`,
+      [key]
+    );
+    const villa = vRes.rows[0];
+    if (!villa) return reply.code(404).send({ error: 'Villa bulunamadi.' });
+
+    const pRes = await query('SELECT * FROM villa_photos WHERE villa_id = $1 ORDER BY sort_order ASC, id ASC', [villa.id]);
+    const simRes = await query(
+      `SELECT * FROM villas WHERE status IN ('published', 'reserved') AND id != $1 ORDER BY sort_order ASC, id ASC LIMIT 2`,
+      [villa.id]
+    );
+    const simPhotosRes = simRes.rows.length
+      ? await query(
+          `SELECT * FROM villa_photos WHERE villa_id = ANY($1::int[]) ORDER BY sort_order ASC, id ASC`,
+          [simRes.rows.map((r) => r.id)]
+        )
+      : { rows: [] };
+    const simMap = new Map<number, any[]>();
+    for (const p of simPhotosRes.rows) {
+      const l = simMap.get(p.villa_id) || [];
+      l.push(p);
+      simMap.set(p.villa_id, l);
+    }
+
+    const settings = await getSettings();
+    return {
+      villa: formatVilla(base, villa, pRes.rows),
+      similar: simRes.rows.map((s) => formatVilla(base, s, simMap.get(s.id) || [])),
+      settings,
+    };
+  });
+
+  app.get('/api/public/settings', async () => ({ settings: await getSettings() }));
+
+  app.post('/api/public/inquiries', async (req, reply) => {
+    const b = (req.body as any) || {};
+    if (!b.contact_info && !b.full_name) {
+      return reply.code(400).send({ error: 'Iletisim bilgisi gerekli.' });
+    }
+    await query(
+      `INSERT INTO inquiries (full_name, preferred_lang, contact_info, villa_ref, message)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        String(b.full_name || '').slice(0, 200),
+        String(b.preferred_lang || 'EN').slice(0, 40),
+        String(b.contact_info || '').slice(0, 200),
+        String(b.villa_ref || '').slice(0, 100),
+        String(b.message || '').slice(0, 4000),
+      ]
+    );
+    return { ok: true };
+  });
+
+  // ==================== ADMIN VILLAS API ====================
+  app.get('/api/admin/villas', { preHandler: requireAdmin }, async (req) => {
+    const base = getBaseUrl(req);
+    const vRes = await query('SELECT * FROM villas ORDER BY sort_order ASC, id ASC');
+    const pRes = await query('SELECT * FROM villa_photos ORDER BY sort_order ASC, id ASC');
+    const byVilla = new Map<number, any[]>();
+    for (const p of pRes.rows) {
+      const l = byVilla.get(p.villa_id) || [];
+      l.push(p);
+      byVilla.set(p.villa_id, l);
+    }
+    return { villas: vRes.rows.map((v) => formatVilla(base, v, byVilla.get(v.id) || [])) };
+  });
+
+  app.get('/api/admin/villas/:id', { preHandler: requireAdmin }, async (req, reply) => {
+    const base = getBaseUrl(req);
+    const id = Number((req.params as any).id);
+    const vRes = await query('SELECT * FROM villas WHERE id = $1', [id]);
+    if (!vRes.rows[0]) return reply.code(404).send({ error: 'Bulunamadi' });
+    const pRes = await query('SELECT * FROM villa_photos WHERE villa_id = $1 ORDER BY sort_order ASC, id ASC', [id]);
+    return { villa: formatVilla(base, vRes.rows[0], pRes.rows) };
+  });
+
+  app.post('/api/admin/villas', { preHandler: requireAdmin }, async (req) => {
+    const b = (req.body as any) || {};
+    const rawTitle = b.title_i18n?.TR || b.title_i18n?.EN || 'Yeni Villa';
+    let slug = slugify(b.slug || rawTitle);
+    const exists = await query('SELECT id FROM villas WHERE slug = $1', [slug]);
+    if (exists.rows.length > 0) slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
+
+    if (b.is_hero_card) {
+      await query('UPDATE villas SET is_hero_card = false');
+    }
+
+    const maxOrder = await query<{ m: number }>('SELECT COALESCE(MAX(sort_order), 0)::int AS m FROM villas');
+    const sortOrder = b.sort_order ?? (maxOrder.rows[0]?.m || 0) + 1;
+
+    const res = await query<{ id: number }>(
+      `INSERT INTO villas (
+        slug, ref_code, status, is_featured, is_hero_card, sort_order,
+        price_usd, gross_m2, net_m2, land_m2, bedrooms, bedrooms_label, bathrooms, has_pool, zone,
+        clean_file_verified, citizenship_eligible, listed_at_index, show_yield_card,
+        est_annual_rent_usd, net_yield_pct, video_url, tour_3d_url, floor_plan_url,
+        title_i18n, badge_feature_i18n, hero_card_subtitle_i18n, summary_i18n, specs_json, dossier_json, yield_note_i18n
+      ) VALUES (
+        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,
+        $25::jsonb,$26::jsonb,$27::jsonb,$28::jsonb,$29::jsonb,$30::jsonb,$31::jsonb
+      ) RETURNING id`,
+      [
+        slug,
+        b.ref_code || 'TP-NEW',
+        b.status || 'published',
+        Boolean(b.is_featured ?? true),
+        Boolean(b.is_hero_card ?? false),
+        Number(sortOrder),
+        Number(b.price_usd || 0),
+        Number(b.gross_m2 || 0),
+        Number(b.net_m2 || 0),
+        Number(b.land_m2 || 0),
+        Number(b.bedrooms || 0),
+        String(b.bedrooms_label || ''),
+        Number(b.bathrooms || 0),
+        Boolean(b.has_pool ?? true),
+        String(b.zone || 'TEPEKENT ZONE B'),
+        Boolean(b.clean_file_verified ?? true),
+        Boolean(b.citizenship_eligible ?? true),
+        Boolean(b.listed_at_index ?? true),
+        Boolean(b.show_yield_card ?? true),
+        Number(b.est_annual_rent_usd || 0),
+        Number(b.net_yield_pct || 0),
+        String(b.video_url || ''),
+        String(b.tour_3d_url || ''),
+        String(b.floor_plan_url || ''),
+        JSON.stringify(b.title_i18n || { TR: rawTitle, EN: rawTitle }),
+        JSON.stringify(b.badge_feature_i18n || {}),
+        JSON.stringify(b.hero_card_subtitle_i18n || {}),
+        JSON.stringify(b.summary_i18n || {}),
+        JSON.stringify(Array.isArray(b.specs_json) ? b.specs_json : []),
+        JSON.stringify(Array.isArray(b.dossier_json) ? b.dossier_json : []),
+        JSON.stringify(b.yield_note_i18n || {}),
+      ]
+    );
+    return { id: res.rows[0].id, slug };
+  });
+
+  app.put('/api/admin/villas/reorder', { preHandler: requireAdmin }, async (req) => {
+    const { villaIds } = (req.body as any) || {};
+    if (Array.isArray(villaIds)) {
+      for (let i = 0; i < villaIds.length; i++) {
+        await query('UPDATE villas SET sort_order = $1 WHERE id = $2', [i + 1, Number(villaIds[i])]);
+      }
+    }
+    return { ok: true };
+  });
+
+  app.put('/api/admin/villas/:id', { preHandler: requireAdmin }, async (req, reply) => {
+    const id = Number((req.params as any).id);
+    const b = (req.body as any) || {};
+    const existing = await query('SELECT * FROM villas WHERE id = $1', [id]);
+    if (!existing.rows[0]) return reply.code(404).send({ error: 'Villa bulunamadi' });
+
+    let slug = b.slug ? slugify(b.slug) : existing.rows[0].slug;
+    const conflict = await query('SELECT id FROM villas WHERE slug = $1 AND id != $2', [slug, id]);
+    if (conflict.rows.length > 0) slug = `${slug}-${id}`;
+
+    if (b.is_hero_card) {
+      await query('UPDATE villas SET is_hero_card = false WHERE id != $1', [id]);
+    }
+
+    await query(
+      `UPDATE villas SET
+        slug = $1, ref_code = $2, status = $3, is_featured = $4, is_hero_card = $5, sort_order = $6,
+        price_usd = $7, gross_m2 = $8, net_m2 = $9, land_m2 = $10, bedrooms = $11, bedrooms_label = $12,
+        bathrooms = $13, has_pool = $14, zone = $15, clean_file_verified = $16, citizenship_eligible = $17,
+        listed_at_index = $18, show_yield_card = $19, est_annual_rent_usd = $20, net_yield_pct = $21,
+        video_url = $22, tour_3d_url = $23, floor_plan_url = $24,
+        title_i18n = $25::jsonb, badge_feature_i18n = $26::jsonb, hero_card_subtitle_i18n = $27::jsonb,
+        summary_i18n = $28::jsonb, specs_json = $29::jsonb, dossier_json = $30::jsonb, yield_note_i18n = $31::jsonb,
+        updated_at = NOW()
+       WHERE id = $32`,
+      [
+        slug,
+        b.ref_code ?? existing.rows[0].ref_code,
+        b.status ?? existing.rows[0].status,
+        Boolean(b.is_featured ?? existing.rows[0].is_featured),
+        Boolean(b.is_hero_card ?? existing.rows[0].is_hero_card),
+        Number(b.sort_order ?? existing.rows[0].sort_order),
+        Number(b.price_usd ?? existing.rows[0].price_usd),
+        Number(b.gross_m2 ?? existing.rows[0].gross_m2),
+        Number(b.net_m2 ?? existing.rows[0].net_m2),
+        Number(b.land_m2 ?? existing.rows[0].land_m2),
+        Number(b.bedrooms ?? existing.rows[0].bedrooms),
+        String(b.bedrooms_label ?? existing.rows[0].bedrooms_label),
+        Number(b.bathrooms ?? existing.rows[0].bathrooms),
+        Boolean(b.has_pool ?? existing.rows[0].has_pool),
+        String(b.zone ?? existing.rows[0].zone),
+        Boolean(b.clean_file_verified ?? existing.rows[0].clean_file_verified),
+        Boolean(b.citizenship_eligible ?? existing.rows[0].citizenship_eligible),
+        Boolean(b.listed_at_index ?? existing.rows[0].listed_at_index),
+        Boolean(b.show_yield_card ?? existing.rows[0].show_yield_card),
+        Number(b.est_annual_rent_usd ?? existing.rows[0].est_annual_rent_usd),
+        Number(b.net_yield_pct ?? existing.rows[0].net_yield_pct),
+        String(b.video_url ?? existing.rows[0].video_url),
+        String(b.tour_3d_url ?? existing.rows[0].tour_3d_url),
+        String(b.floor_plan_url ?? existing.rows[0].floor_plan_url),
+        JSON.stringify(b.title_i18n ?? existing.rows[0].title_i18n),
+        JSON.stringify(b.badge_feature_i18n ?? existing.rows[0].badge_feature_i18n),
+        JSON.stringify(b.hero_card_subtitle_i18n ?? existing.rows[0].hero_card_subtitle_i18n),
+        JSON.stringify(b.summary_i18n ?? existing.rows[0].summary_i18n),
+        JSON.stringify(Array.isArray(b.specs_json) ? b.specs_json : existing.rows[0].specs_json),
+        JSON.stringify(Array.isArray(b.dossier_json) ? b.dossier_json : existing.rows[0].dossier_json),
+        JSON.stringify(b.yield_note_i18n ?? existing.rows[0].yield_note_i18n),
+        id,
+      ]
+    );
+
+    const base = getBaseUrl(req);
+    const updated = await query('SELECT * FROM villas WHERE id = $1', [id]);
+    const photos = await query('SELECT * FROM villa_photos WHERE villa_id = $1 ORDER BY sort_order ASC, id ASC', [id]);
+    return { villa: formatVilla(base, updated.rows[0], photos.rows) };
+  });
+
+  app.delete('/api/admin/villas/:id', { preHandler: requireAdmin }, async (req) => {
+    const id = Number((req.params as any).id);
+    const photos = await query<{ thumb_url: string; full_url: string }>(
+      'SELECT thumb_url, full_url FROM villa_photos WHERE villa_id = $1',
+      [id]
+    );
+    for (const p of photos.rows) {
+      removeUploadedFile(p.thumb_url);
+      removeUploadedFile(p.full_url);
+    }
+    await query('DELETE FROM villas WHERE id = $1', [id]);
+    return { ok: true };
+  });
+
+  // ==================== PHOTO UPLOAD & SORTING API ====================
+  app.post('/api/admin/villas/:id/photos', { preHandler: requireAdmin }, async (req, reply) => {
+    const base = getBaseUrl(req);
+    const villaId = Number((req.params as any).id);
+    const vCheck = await query('SELECT id FROM villas WHERE id = $1', [villaId]);
+    if (!vCheck.rows[0]) return reply.code(404).send({ error: 'Villa bulunamadi' });
+
+    const existingRes = await query<{ cnt: string; max_ord: number }>(
+      'SELECT COUNT(*)::text AS cnt, COALESCE(MAX(sort_order), -1)::int AS max_ord FROM villa_photos WHERE villa_id = $1',
+      [villaId]
+    );
+    let hasCover = Number(existingRes.rows[0]?.cnt || 0) > 0;
+    let nextOrder = (existingRes.rows[0]?.max_ord ?? -1) + 1;
+    let defaultCategory = 'exterior';
+
+    const rawItems: Array<{ name: string; data: Buffer }> = [];
+    const parts = req.parts();
+    for await (const part of parts) {
+      if (part.type === 'field') {
+        if (part.fieldname === 'category' && part.value) {
+          defaultCategory = String(part.value);
+        }
+      } else if (part.type === 'file') {
+        const buf = await part.toBuffer();
+        if (!buf.length) continue;
+        const fname = part.filename || 'photo.jpg';
+        if (/\.zip$/i.test(fname) || part.mimetype === 'application/zip' || part.mimetype === 'application/x-zip-compressed') {
+          const extracted = extractImagesFromZip(buf);
+          rawItems.push(...extracted);
+        } else {
+          rawItems.push({ name: fname, data: buf });
+        }
+      }
+    }
+
+    const inserted: any[] = [];
+    for (const item of rawItems) {
+      try {
+        const proc = await processImageBuffer(villaId, item.name, item.data);
+        const isCover = !hasCover;
+        if (isCover) hasCover = true;
+        const ins = await query(
+          `INSERT INTO villa_photos (villa_id, orig_name, thumb_url, full_url, width, height, category, is_cover, sort_order)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+          [villaId, proc.origName, proc.thumbUrl, proc.fullUrl, proc.width, proc.height, defaultCategory, isCover, nextOrder++]
+        );
+        inserted.push(formatPhoto(base, ins.rows[0]));
+      } catch (err) {
+        console.error('[upload] Failed processing image:', item.name, err);
+      }
+    }
+
+    return { uploaded: inserted.length, photos: inserted };
+  });
+
+  app.put('/api/admin/villas/:id/photos/reorder', { preHandler: requireAdmin }, async (req) => {
+    const base = getBaseUrl(req);
+    const villaId = Number((req.params as any).id);
+    const { photoIds, coverId } = (req.body as any) || {};
+
+    if (Array.isArray(photoIds)) {
+      for (let i = 0; i < photoIds.length; i++) {
+        await query('UPDATE villa_photos SET sort_order = $1 WHERE id = $2 AND villa_id = $3', [
+          i,
+          Number(photoIds[i]),
+          villaId,
+        ]);
+      }
+    }
+
+    if (coverId) {
+      await query('UPDATE villa_photos SET is_cover = (id = $1) WHERE villa_id = $2', [Number(coverId), villaId]);
+    } else {
+      // Ensure at least 1 cover exists
+      const hasCov = await query('SELECT id FROM villa_photos WHERE villa_id = $1 AND is_cover = true', [villaId]);
+      if (hasCov.rows.length === 0) {
+        await query(
+          `UPDATE villa_photos SET is_cover = true
+           WHERE id = (SELECT id FROM villa_photos WHERE villa_id = $1 ORDER BY sort_order ASC, id ASC LIMIT 1)`,
+          [villaId]
+        );
+      }
+    }
+
+    const pRes = await query('SELECT * FROM villa_photos WHERE villa_id = $1 ORDER BY sort_order ASC, id ASC', [villaId]);
+    return { photos: pRes.rows.map((p) => formatPhoto(base, p)) };
+  });
+
+  app.put('/api/admin/photos/:photoId', { preHandler: requireAdmin }, async (req, reply) => {
+    const base = getBaseUrl(req);
+    const photoId = Number((req.params as any).photoId);
+    const b = (req.body as any) || {};
+    const cur = await query('SELECT * FROM villa_photos WHERE id = $1', [photoId]);
+    const photo = cur.rows[0];
+    if (!photo) return reply.code(404).send({ error: 'Fotograf bulunamadi' });
+
+    if (b.is_cover === true) {
+      await query('UPDATE villa_photos SET is_cover = (id = $1) WHERE villa_id = $2', [photoId, photo.villa_id]);
+    }
+
+    const updated = await query(
+      `UPDATE villa_photos
+       SET category = $1, caption_i18n = $2::jsonb
+       WHERE id = $3 RETURNING *`,
+      [
+        b.category ?? photo.category,
+        JSON.stringify(b.caption_i18n ?? photo.caption_i18n),
+        photoId,
+      ]
+    );
+    return { photo: formatPhoto(base, updated.rows[0]) };
+  });
+
+  app.post('/api/admin/villas/:id/photos/bulk-category', { preHandler: requireAdmin }, async (req) => {
+    const villaId = Number((req.params as any).id);
+    const { photoIds, category } = (req.body as any) || {};
+    if (Array.isArray(photoIds) && photoIds.length && category) {
+      await query(
+        'UPDATE villa_photos SET category = $1 WHERE villa_id = $2 AND id = ANY($3::int[])',
+        [String(category), villaId, photoIds.map(Number)]
+      );
+    }
+    return { ok: true };
+  });
+
+  app.post('/api/admin/villas/:id/photos/bulk-delete', { preHandler: requireAdmin }, async (req) => {
+    const villaId = Number((req.params as any).id);
+    const { photoIds } = (req.body as any) || {};
+    if (Array.isArray(photoIds) && photoIds.length) {
+      const delRes = await query<{ thumb_url: string; full_url: string }>(
+        'DELETE FROM villa_photos WHERE villa_id = $1 AND id = ANY($2::int[]) RETURNING thumb_url, full_url',
+        [villaId, photoIds.map(Number)]
+      );
+      for (const p of delRes.rows) {
+        removeUploadedFile(p.thumb_url);
+        removeUploadedFile(p.full_url);
+      }
+      const hasCov = await query('SELECT id FROM villa_photos WHERE villa_id = $1 AND is_cover = true', [villaId]);
+      if (hasCov.rows.length === 0) {
+        await query(
+          `UPDATE villa_photos SET is_cover = true
+           WHERE id = (SELECT id FROM villa_photos WHERE villa_id = $1 ORDER BY sort_order ASC, id ASC LIMIT 1)`,
+          [villaId]
+        );
+      }
+    }
+    return { ok: true };
+  });
+
+  app.delete('/api/admin/photos/:photoId', { preHandler: requireAdmin }, async (req) => {
+    const photoId = Number((req.params as any).photoId);
+    const del = await query<{ villa_id: number; thumb_url: string; full_url: string; is_cover: boolean }>(
+      'DELETE FROM villa_photos WHERE id = $1 RETURNING villa_id, thumb_url, full_url, is_cover',
+      [photoId]
+    );
+    const row = del.rows[0];
+    if (row) {
+      removeUploadedFile(row.thumb_url);
+      removeUploadedFile(row.full_url);
+      if (row.is_cover) {
+        await query(
+          `UPDATE villa_photos SET is_cover = true
+           WHERE id = (SELECT id FROM villa_photos WHERE villa_id = $1 ORDER BY sort_order ASC, id ASC LIMIT 1)`,
+          [row.villa_id]
+        );
+      }
+    }
+    return { ok: true };
+  });
+
+  // ==================== ADMIN SETTINGS & INQUIRIES ====================
+  app.get('/api/admin/settings', { preHandler: requireAdmin }, async () => ({
+    settings: await getSettings(),
+  }));
+
+  app.put('/api/admin/settings', { preHandler: requireAdmin }, async (req) => {
+    const { settings } = (req.body as any) || {};
+    await query(
+      `INSERT INTO site_settings (key, value, updated_at)
+       VALUES ('general', $1::jsonb, NOW())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+      [JSON.stringify(settings || DEFAULT_SETTINGS)]
+    );
+    return { ok: true, settings };
+  });
+
+  app.get('/api/admin/inquiries', { preHandler: requireAdmin }, async () => {
+    const res = await query('SELECT * FROM inquiries ORDER BY created_at DESC LIMIT 200');
+    return { inquiries: res.rows };
+  });
+
+  app.put('/api/admin/inquiries/:id', { preHandler: requireAdmin }, async (req) => {
+    const id = Number((req.params as any).id);
+    const { status } = (req.body as any) || {};
+    await query('UPDATE inquiries SET status = $1 WHERE id = $2', [String(status || 'contacted'), id]);
+    return { ok: true };
+  });
+
+  app.delete('/api/admin/inquiries/:id', { preHandler: requireAdmin }, async (req) => {
+    const id = Number((req.params as any).id);
+    await query('DELETE FROM inquiries WHERE id = $1', [id]);
+    return { ok: true };
+  });
+
+  const port = Number(process.env.PORT || 4000);
+  const host = process.env.HOST || '0.0.0.0';
+  await app.listen({ port, host });
+  console.log(`[server] LOOK VILLA API & Admin running at http://localhost:${port} (Admin: http://localhost:${port}/admin)`);
+}
+
+start().catch((err) => {
+  console.error('[server] Fatal startup error:', err);
+  process.exit(1);
+});

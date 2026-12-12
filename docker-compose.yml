@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lookvilla}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_strong_db_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-lookvilla}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lookvilla} -d ${POSTGRES_DB:-lookvilla}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${BIND_HOST:-127.0.0.1}:${PORT:-4000}:4000"
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgres://${POSTGRES_USER:-lookvilla}:${POSTGRES_PASSWORD:-changeme_strong_db_pass}@postgres:5432/${POSTGRES_DB:-lookvilla}
+      UPLOADS_DIR: /data/uploads
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@lookvilla.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-LookVilla2026!}
+      JWT_SECRET: ${JWT_SECRET:-change_this_to_a_long_random_secret_string}
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+    volumes:
+      - uploads:/data/uploads
+
+volumes:
+  pgdata:
+  uploads:
