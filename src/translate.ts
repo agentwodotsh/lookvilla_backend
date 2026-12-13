@@ -76,20 +76,11 @@ function buildSystemPrompt(sourceLang: LangCode, targetLangs: LangCode[]): strin
 }
 
 async function callGemini(apiKey: string, systemPrompt: string, userJson: string): Promise<any> {
-  const isVertexKey = apiKey.trim().startsWith('AQ.');
-  const urls = isVertexKey
-    ? [
-        `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-        `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      ]
-    : [
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      ];
+  const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-4-hydrogen', 'gemini-flash-latest'];
   let lastErr = 'Gemini API yanit vermedi.';
 
-  for (const url of urls) {
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -106,7 +97,7 @@ async function callGemini(apiKey: string, systemPrompt: string, userJson: string
     const data: any = await res.json().catch(() => ({}));
     if (!res.ok) {
       lastErr = data?.error?.message || `Gemini HTTP ${res.status}`;
-      if (res.status === 404 || res.status === 429 || (isVertexKey && res.status === 403)) continue;
+      if (res.status === 404 || res.status === 429 || res.status === 503) continue;
       throw new Error(lastErr);
     }
 
