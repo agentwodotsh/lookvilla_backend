@@ -31,6 +31,38 @@ import {
   toRelativeUploadsPath,
 } from './media.js';
 import { DEFAULT_SETTINGS, runSeed } from './seed.js';
+import { getAiConfig, saveAiApiKey, translateVillaContent } from './translate.js';
+
+const AUTO_CORE_SPEC_RE =
+  /^(brüt\s*\/\s*net|brüt kullanım|kapalı kullanım|net iç|gross\s*\/\s*net|gross interior|net interior|müstakil arsa|arsa payı|arsa alanı|private land|площадь участка|مساحة الأرض|oda\s*\/\s*banyo|oda düzeni|yatak odası|banyo sayısı|bedrooms\s*\/\s*bathrooms|room layout|спальни\s*\/\s*ванные|غرف النوم|tapu durumu|title deed|титул собственности|سند الملكية|m² birim fiyat|price per m²|konum\s*\/\s*etap|bölge\s*\/\s*etap|district\s*\/\s*zone)/i;
+
+function isAutoCoreSpecRow(row: any): boolean {
+  if (!row || typeof row !== 'object') return true;
+  const labels = Object.values(row.label || {}).map((v) => String(v || '').trim());
+  const values = Object.values(row.value || {}).map((v) => String(v || '').trim());
+  if (!labels.some(Boolean) || !values.some(Boolean)) return true;
+  return labels.some((l) => l && AUTO_CORE_SPEC_RE.test(l));
+}
+
+function sanitizeExtraSpecs(specs: any): any[] {
+  if (!Array.isArray(specs)) return [];
+  return specs.filter((r) => !isAutoCoreSpecRow(r));
+}
+
+function sanitizeDossierRows(dossier: any): any[] {
+  if (!Array.isArray(dossier)) return [];
+  return dossier.filter((d) => {
+    if (!d || typeof d !== 'object') return false;
+    return Object.values(d.title || {}).some((v) => String(v || '').trim().length > 0);
+  });
+}
+
+function resolveBedrooms(rawBeds: any, bedsLabel: any): number {
+  const n = Number(rawBeds || 0);
+  if (n > 0) return n;
+  const parsed = parseInt(String(bedsLabel || '').trim(), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -321,7 +353,7 @@ async function start() {
       ) RETURNING id`,
       [
         slug,
-        b.ref_code || 'TP-NEW',
+        String(b.ref_code ?? '').trim(),
         b.status || 'published',
         Boolean(b.is_featured ?? true),
         Boolean(b.is_hero_card ?? false),
@@ -330,26 +362,26 @@ async function start() {
         Number(b.gross_m2 || 0),
         Number(b.net_m2 || 0),
         Number(b.land_m2 || 0),
-        Number(b.bedrooms || 0),
-        String(b.bedrooms_label || ''),
+        resolveBedrooms(b.bedrooms, b.bedrooms_label),
+        String(b.bedrooms_label || '').trim(),
         Number(b.bathrooms || 0),
-        Boolean(b.has_pool ?? true),
-        String(b.zone || 'TEPEKENT ZONE B'),
+        Boolean(b.has_pool ?? false),
+        String(b.zone ?? '').trim(),
         Boolean(b.clean_file_verified ?? true),
         Boolean(b.citizenship_eligible ?? true),
         Boolean(b.listed_at_index ?? true),
-        Boolean(b.show_yield_card ?? true),
+        Boolean(b.show_yield_card ?? (Number(b.est_annual_rent_usd || 0) > 0 || Number(b.net_yield_pct || 0) > 0)),
         Number(b.est_annual_rent_usd || 0),
         Number(b.net_yield_pct || 0),
         toRelativeUploadsPath(String(b.video_url || '')),
-        String(b.tour_3d_url || ''),
+        String(b.tour_3d_url || '').trim(),
         toRelativeUploadsPath(String(b.floor_plan_url || '')),
-        JSON.stringify(b.title_i18n || { TR: rawTitle, EN: rawTitle }),
+        JSON.stringify(b.title_i18n || { TR: rawTitle }),
         JSON.stringify(b.badge_feature_i18n || {}),
         JSON.stringify(b.hero_card_subtitle_i18n || {}),
         JSON.stringify(b.summary_i18n || {}),
-        JSON.stringify(Array.isArray(b.specs_json) ? b.specs_json : []),
-        JSON.stringify(Array.isArray(b.dossier_json) ? b.dossier_json : []),
+        JSON.stringify(sanitizeExtraSpecs(b.specs_json)),
+        JSON.stringify(sanitizeDossierRows(b.dossier_json)),
         JSON.stringify(b.yield_note_i18n || {}),
       ]
     );
@@ -409,11 +441,11 @@ async function start() {
         Number(b.gross_m2 ?? existing.rows[0].gross_m2),
         Number(b.net_m2 ?? existing.rows[0].net_m2),
         Number(b.land_m2 ?? existing.rows[0].land_m2),
-        Number(b.bedrooms ?? existing.rows[0].bedrooms),
-        String(b.bedrooms_label ?? existing.rows[0].bedrooms_label),
+        resolveBedrooms(b.bedrooms ?? existing.rows[0].bedrooms, b.bedrooms_label ?? existing.rows[0].bedrooms_label),
+        String(b.bedrooms_label ?? existing.rows[0].bedrooms_label).trim(),
         Number(b.bathrooms ?? existing.rows[0].bathrooms),
         Boolean(b.has_pool ?? existing.rows[0].has_pool),
-        String(b.zone ?? existing.rows[0].zone),
+        String(b.zone ?? existing.rows[0].zone).trim(),
         Boolean(b.clean_file_verified ?? existing.rows[0].clean_file_verified),
         Boolean(b.citizenship_eligible ?? existing.rows[0].citizenship_eligible),
         Boolean(b.listed_at_index ?? existing.rows[0].listed_at_index),
@@ -421,14 +453,14 @@ async function start() {
         Number(b.est_annual_rent_usd ?? existing.rows[0].est_annual_rent_usd),
         Number(b.net_yield_pct ?? existing.rows[0].net_yield_pct),
         nextVideoUrl,
-        String(b.tour_3d_url ?? existing.rows[0].tour_3d_url),
+        String(b.tour_3d_url ?? existing.rows[0].tour_3d_url).trim(),
         nextFloorPlanUrl,
         JSON.stringify(b.title_i18n ?? existing.rows[0].title_i18n),
         JSON.stringify(b.badge_feature_i18n ?? existing.rows[0].badge_feature_i18n),
         JSON.stringify(b.hero_card_subtitle_i18n ?? existing.rows[0].hero_card_subtitle_i18n),
         JSON.stringify(b.summary_i18n ?? existing.rows[0].summary_i18n),
-        JSON.stringify(Array.isArray(b.specs_json) ? b.specs_json : existing.rows[0].specs_json),
-        JSON.stringify(Array.isArray(b.dossier_json) ? b.dossier_json : existing.rows[0].dossier_json),
+        JSON.stringify(Array.isArray(b.specs_json) ? sanitizeExtraSpecs(b.specs_json) : sanitizeExtraSpecs(existing.rows[0].specs_json)),
+        JSON.stringify(Array.isArray(b.dossier_json) ? sanitizeDossierRows(b.dossier_json) : sanitizeDossierRows(existing.rows[0].dossier_json)),
         JSON.stringify(b.yield_note_i18n ?? existing.rows[0].yield_note_i18n),
         id,
       ]
@@ -676,7 +708,29 @@ async function start() {
     return { ok: true };
   });
 
-  // ==================== ADMIN SETTINGS & INQUIRIES ====================
+  // ==================== AI AUTO-TRANSLATE & ADMIN SETTINGS ====================
+  app.get('/api/admin/ai-config', { preHandler: requireAdmin }, async () => {
+    const cfg = await getAiConfig();
+    return { hasKey: cfg.hasKey, provider: cfg.provider, maskedKey: cfg.maskedKey };
+  });
+
+  app.put('/api/admin/ai-config', { preHandler: requireAdmin }, async (req) => {
+    const { apiKey } = (req.body as any) || {};
+    const cfg = await saveAiApiKey(String(apiKey ?? ''));
+    return { ok: true, hasKey: cfg.hasKey, provider: cfg.provider, maskedKey: cfg.maskedKey };
+  });
+
+  app.post('/api/admin/translate', { preHandler: requireAdmin }, async (req, reply) => {
+    const { sourceLang, fields } = (req.body as any) || {};
+    try {
+      const translations = await translateVillaContent(String(sourceLang || 'TR'), fields || {});
+      return { ok: true, translations };
+    } catch (err: any) {
+      console.error('[translate] Failed:', err);
+      return reply.code(400).send({ error: err?.message || 'Ceviri sirasinda hata olustu.' });
+    }
+  });
+
   app.get('/api/admin/settings', { preHandler: requireAdmin }, async () => ({
     settings: await getSettings(),
   }));

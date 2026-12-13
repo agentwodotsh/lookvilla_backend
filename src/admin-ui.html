@@ -459,7 +459,10 @@
             <!-- 1. Temel Rakamlar -->
             <div class="card">
               <div class="section-head">
-                <h2 class="section-title" style="font-size:17px;">1. Temel Bilgiler & Fiyat</h2>
+                <div>
+                  <h2 class="section-title" style="font-size:17px;">1. Temel Bilgiler & Fiyat</h2>
+                  <p style="font-size:12px;color:var(--muted);">Buraya girdiğiniz m², arsa, oda ve banyo verileri detay sayfasındaki <strong>Key Facts</strong> tablosuna 4 dilde otomatik işlenir. <strong>Boş bıraktığınız hiçbir alan (ör. Brüt m², Banyo, Tahmini Kira) sitede gösterilmez.</strong></p>
+                </div>
               </div>
               <div class="grid-4" style="margin-bottom:14px;">
                 <div class="field">
@@ -518,10 +521,10 @@
                   <input type="number" id="v-baths" class="input mono" placeholder="7" />
                 </div>
                 <div class="field">
-                  <label>Tahmini Yıllık Kira (USD) / Net %</label>
+                  <label>Tahmini Yıllık Kira (USD) / Net % (Opsiyonel)</label>
                   <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:6px;">
-                    <input type="number" id="v-rent" class="input mono" placeholder="92400" />
-                    <input type="number" step="0.01" id="v-yield" class="input mono" placeholder="6.37" />
+                    <input type="number" id="v-rent" class="input mono" placeholder="Boşsa gizlenir" />
+                    <input type="number" step="0.01" id="v-yield" class="input mono" placeholder="Boşsa gizlenir" />
                   </div>
                 </div>
               </div>
@@ -542,13 +545,17 @@
               <div class="section-head">
                 <div>
                   <h2 class="section-title" style="font-size:17px;">2. Başlık ve Mimari Açıklama (4 Dil)</h2>
-                  <p style="font-size:12px;color:var(--muted);">Boş bıraktığınız dillerde sistem otomatik olarak Türkçe veya İngilizce metni gösterir.</p>
+                  <p style="font-size:12px;color:var(--muted);">Türkçe yazıp <strong>"4 Dile Otomatik Çevir"</strong> butonuyla (veya kaydederken otomatik) EN · RU · AR çevirilerini tek tıkla üretebilirsiniz.</p>
                 </div>
-                <div class="lang-bar" id="editor-lang-bar">
-                  <button type="button" class="lang-pill active" data-elang="TR">TR</button>
-                  <button type="button" class="lang-pill" data-elang="EN">EN</button>
-                  <button type="button" class="lang-pill" data-elang="RU">RU</button>
-                  <button type="button" class="lang-pill" data-elang="AR">AR</button>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <button type="button" id="auto-translate-btn" class="btn btn-sm btn-primary" title="Aktif dildeki tüm alanları diğer 3 dile otomatik çevir">4 Dile Otomatik Çevir (AI)</button>
+                  <button type="button" id="clear-other-langs-btn" class="btn btn-sm" title="Diğer 3 dildeki eski verileri temizleyip aktif dili baz al">Diğer Dilleri Sıfırla</button>
+                  <div class="lang-bar" id="editor-lang-bar">
+                    <button type="button" class="lang-pill active" data-elang="TR">TR</button>
+                    <button type="button" class="lang-pill" data-elang="EN">EN</button>
+                    <button type="button" class="lang-pill" data-elang="RU">RU</button>
+                    <button type="button" class="lang-pill" data-elang="AR">AR</button>
+                  </div>
                 </div>
               </div>
 
@@ -578,18 +585,25 @@
               <div class="section-head">
                 <div>
                   <h2 class="section-title" style="font-size:17px;">3. Detay Sayfası Özellikler Tablosu (Key Facts)</h2>
-                  <p style="font-size:12px;color:var(--muted);">Detay sayfasında listelenen tüm teknik özellikleri ekleyin, silin veya sırasını değiştirin. Dil sekmesi (<strong class="cur-lang-lbl">TR</strong>) ile 4 dilde düzenleyebilirsiniz.</p>
+                  <p style="font-size:12px;color:var(--muted);">1. Bölümdeki m², arsa, oda, banyo ve tapu verileri tabloya <strong>otomatik</strong> yansır. Aşağıdan sadece ekstra mimari detayları (Kış Bahçesi, Hamam, Otopark vb.) ekleyin.</p>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button type="button" id="autofill-specs-btn" class="btn btn-sm">Yukarıdaki m² / Oda Bilgilerinden Oluştur</button>
-                  <button type="button" id="add-spec-btn" class="btn btn-sm btn-dark">+ Özellik Satırı Ekle</button>
+                  <button type="button" id="add-spec-btn" class="btn btn-sm btn-dark">+ Ekstra Özellik Ekle</button>
                 </div>
               </div>
 
+              <div id="auto-core-specs-box" style="padding:10px 12px;margin-bottom:12px;background:#EEF5F2;border:1px solid #C8DDD5;border-radius:8px;">
+                <div class="mono" style="font-size:11px;font-weight:600;color:var(--sage);margin-bottom:6px;">1. BÖLÜMDEN OTOMATİK YANSIYAN TEMEL SATIRLAR (4 DİLDE CANLI):</div>
+                <div id="auto-core-specs-preview" style="display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--ink);"></div>
+              </div>
+
               <div class="preset-pills">
-                <span style="font-size:11px;color:var(--muted);align-self:center;margin-right:4px;">Hızlı Ekle:</span>
+                <span style="font-size:11px;color:var(--muted);align-self:center;margin-right:4px;">Hızlı Ekstra Satır:</span>
                 <button type="button" class="btn btn-sm" data-spec-preset="floors">+ Kat Dağılımı</button>
-                <button type="button" class="btn btn-sm" data-spec-preset="pool">+ Havuz & Teras</button>
+                <button type="button" class="btn btn-sm" data-spec-preset="wintergarden">+ Kış Bahçesi</button>
+                <button type="button" class="btn btn-sm" data-spec-preset="spa">+ Türk Hamamı & Sauna</button>
+                <button type="button" class="btn btn-sm" data-spec-preset="waterwell">+ Artezyen & Sulama</button>
+                <button type="button" class="btn btn-sm" data-spec-preset="pool">+ Havuz & Teras Detayı</button>
                 <button type="button" class="btn btn-sm" data-spec-preset="heating">+ Isıtma & Soğutma</button>
                 <button type="button" class="btn btn-sm" data-spec-preset="parking">+ Otopark</button>
                 <button type="button" class="btn btn-sm" data-spec-preset="annex">+ Müştemilat</button>
@@ -731,8 +745,12 @@
           </div>
 
           <div class="sticky-save-bar">
-            <span id="save-status-lbl" style="font-size:13px;color:#E2E2E3;">Değişiklikleri kaydetmeyi unutmayın. İlk 5 fotoğraf detay sayfası üst vitrininde gösterilir.</span>
-            <div style="display:flex;gap:10px;">
+            <span id="save-status-lbl" style="font-size:13px;color:#E2E2E3;">Boş bırakılan alanlar sitede otomatik gizlenir.</span>
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+              <label class="check-item" style="color:#E2E2E3;font-size:12px;">
+                <input type="checkbox" id="auto-translate-on-save" />
+                Kaydederken 4 dile otomatik çevir (AI)
+              </label>
               <button type="button" id="save-villa-btn" class="btn btn-primary" style="padding:10px 22px;font-size:14px;">Villayı Kaydet</button>
             </div>
           </div>
@@ -747,6 +765,24 @@
         </div>
 
         <div style="display:flex;flex-direction:column;gap:20px;">
+          <div class="card">
+            <div class="section-head" style="margin-bottom:10px;">
+              <div>
+                <h2 class="section-title" style="font-size:17px;">Otomatik Çeviri API Anahtarı (TR → EN · RU · AR)</h2>
+                <p style="font-size:12px;color:var(--muted);">
+                  Ücretsiz <strong>Google Gemini API</strong> anahtarı (<span class="mono">AIza...</span>) veya <strong>OpenAI API</strong> anahtarı (<span class="mono">sk-...</span>) girebilirsiniz.
+                  Gemini anahtarını 30 saniyede buradan alabilirsiniz:
+                  <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--clay);text-decoration:underline;">aistudio.google.com/apikey</a>
+                </p>
+              </div>
+              <span id="ai-key-status-badge" class="badge badge-draft">Kontrol Ediliyor...</span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <input type="password" id="set-ai-key" class="input mono" style="flex:1;min-width:260px;" placeholder="AIzaSy... (Google Gemini) veya sk-... (OpenAI)" />
+              <button type="button" id="save-ai-key-btn" class="btn btn-dark">API Anahtarını Kaydet</button>
+            </div>
+          </div>
+
           <div class="card">
             <h2 class="section-title" style="font-size:17px;margin-bottom:14px;">Döviz Çarpanları & Ana Sayfa Sayaçları</h2>
             <div class="grid-3" style="margin-bottom:16px;">
@@ -956,7 +992,36 @@
       });
 
       async function loadAll() {
-        await Promise.all([loadVillas(), loadSettings(), loadInquiries()]);
+        await Promise.all([loadVillas(), loadSettings(), loadInquiries(), loadAiConfig()]);
+      }
+
+      let aiConfig = { hasKey: false, provider: 'none', maskedKey: '' };
+
+      async function loadAiConfig() {
+        try {
+          aiConfig = await api('/api/admin/ai-config');
+        } catch {
+          aiConfig = { hasKey: false, provider: 'none', maskedKey: '' };
+        }
+        renderAiConfigUI();
+      }
+
+      function renderAiConfigUI() {
+        const badge = document.getElementById('ai-key-status-badge');
+        const chk = document.getElementById('auto-translate-on-save');
+        if (badge) {
+          if (aiConfig.hasKey) {
+            const pName = aiConfig.provider === 'openai' ? 'OpenAI' : 'Google Gemini';
+            badge.className = 'badge badge-pub';
+            badge.textContent = `Aktif (${pName}: ${aiConfig.maskedKey})`;
+          } else {
+            badge.className = 'badge badge-draft';
+            badge.textContent = 'API Anahtarı Girilmedi';
+          }
+        }
+        if (chk && aiConfig.hasKey && chk.dataset.touched !== '1') {
+          chk.checked = true;
+        }
       }
 
       // ==================== VILLAS LIST ====================
@@ -985,19 +1050,27 @@
             const img = v.cover_thumb_url
               ? `<img src="${v.cover_thumb_url}" class="villa-thumb" alt="" />`
               : `<div class="villa-thumb" style="display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);">Foto Yok</div>`;
+            const metaParts = [];
+            if (Number(v.price_usd || 0) > 0) metaParts.push('$' + Number(v.price_usd).toLocaleString('en-US'));
+            if (Number(v.gross_m2 || 0) > 0) metaParts.push(v.gross_m2 + ' m² Brüt');
+            else if (Number(v.net_m2 || 0) > 0) metaParts.push(v.net_m2 + ' m² Net');
+            if (Number(v.land_m2 || 0) > 0) metaParts.push(v.land_m2 + ' m² Arsa');
+            if (v.bedrooms_label) metaParts.push(escapeHtml(v.bedrooms_label));
+            else if (Number(v.bedrooms || 0) > 0) metaParts.push(v.bedrooms + ' Oda');
+            metaParts.push(`<strong>${v.photo_count} Fotoğraf</strong>`);
             return `
               <div class="villa-row">
                 ${img}
                 <div style="display:flex;flex-direction:column;gap:5px;">
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <span class="mono" style="font-size:12px;color:var(--muted);">${v.ref_code}</span>
+                    ${v.ref_code ? `<span class="mono" style="font-size:12px;color:var(--muted);">${escapeHtml(v.ref_code)}</span>` : ''}
                     <strong class="serif" style="font-size:18px;">${escapeHtml(title)}</strong>
                     ${statusBadge(v.status)}
                     ${v.is_featured ? '<span class="badge badge-clay">Vitrin</span>' : ''}
                     ${v.is_hero_card ? '<span class="badge badge-clay">Hero Kartı</span>' : ''}
                   </div>
                   <div class="mono" style="font-size:13px;color:var(--ink);">
-                    $${Number(v.price_usd || 0).toLocaleString('en-US')} · ${v.gross_m2} m² Brüt · ${v.land_m2} m² Arsa · ${v.bedrooms_label || v.bedrooms + ' Oda'} · <strong>${v.photo_count} Fotoğraf</strong>
+                    ${metaParts.join(' · ')}
                   </div>
                   <div class="mono" style="font-size:11px;color:var(--muted);">URL: /villa?s=${escapeHtml(v.slug)}</div>
                 </div>
@@ -1081,29 +1154,29 @@
           ref_code: 'TP-' + (100 + villas.length + 1),
           slug: '',
           status: 'published',
-          price_usd: 1250000,
-          gross_m2: 550,
-          net_m2: 480,
-          land_m2: 2000,
-          zone: 'TEPEKENT ZONE B',
-          bedrooms: 5,
-          bedrooms_label: '5 + 1',
-          bathrooms: 6,
-          est_annual_rent_usd: 78000,
-          net_yield_pct: 6.24,
+          price_usd: '',
+          gross_m2: '',
+          net_m2: '',
+          land_m2: '',
+          zone: '',
+          bedrooms: '',
+          bedrooms_label: '',
+          bathrooms: '',
+          est_annual_rent_usd: '',
+          net_yield_pct: '',
           is_featured: true,
           is_hero_card: false,
           has_pool: true,
           clean_file_verified: true,
           citizenship_eligible: true,
           listed_at_index: true,
-          show_yield_card: true,
+          show_yield_card: false,
           video_url: '',
           tour_3d_url: '',
           floor_plan_url: '',
           title_i18n: { TR: '', EN: '', RU: '', AR: '' },
-          badge_feature_i18n: { TR: 'Müstakil Havuz · Bahçe', EN: 'Private Pool · Garden', RU: 'Бассейн · Сад', AR: 'مسبح · حديقة' },
-          hero_card_subtitle_i18n: { TR: 'Müstakil Villalar, Temiz Dosya', EN: 'Private Villas, Clean File', RU: 'Частные виллы, Чистое досье', AR: 'فلل خاصة، ملف قانوني نظيف' },
+          badge_feature_i18n: { TR: '', EN: '', RU: '', AR: '' },
+          hero_card_subtitle_i18n: { TR: '', EN: '', RU: '', AR: '' },
           summary_i18n: { TR: '', EN: '', RU: '', AR: '' },
           specs_json: [],
           dossier_json: defaultDossier(),
@@ -1156,11 +1229,13 @@
           hero_card_subtitle_i18n: Object.assign({}, v.hero_card_subtitle_i18n || {}),
           summary_i18n: Object.assign({}, v.summary_i18n || {}),
         };
-        specsDraft = JSON.parse(JSON.stringify(Array.isArray(v.specs_json) ? v.specs_json : []));
+        const rawSpecs = JSON.parse(JSON.stringify(Array.isArray(v.specs_json) ? v.specs_json : []));
+        specsDraft = rawSpecs.filter((r) => !isAutoCoreSpecClient(r));
         dossierDraft = JSON.parse(JSON.stringify(Array.isArray(v.dossier_json) ? v.dossier_json : defaultDossier()));
         photosDraft = JSON.parse(JSON.stringify(Array.isArray(v.photos) ? v.photos : []));
 
         populateI18nInputs();
+        renderAutoCorePreview();
         renderSpecsEditor();
         renderDossierEditor();
         renderVideoManager();
@@ -1201,11 +1276,81 @@
         });
       });
 
-      // ==================== SPECS EDITOR (KEY FACTS) ====================
+      const AUTO_CORE_SPEC_RE_CLIENT =
+        /^(brüt\s*\/\s*net|brüt kullanım|kapalı kullanım|net iç|gross\s*\/\s*net|gross interior|net interior|müstakil arsa|arsa payı|arsa alanı|private land|площадь участка|مساحة الأرض|oda\s*\/\s*banyo|oda düzeni|yatak odası|banyo sayısı|bedrooms\s*\/\s*bathrooms|room layout|спальни\s*\/\s*ванные|غرف النوم|tapu durumu|title deed|титул собственности|سند الملكية|m² birim fiyat|price per m²|konum\s*\/\s*etap|bölge\s*\/\s*etap|district\s*\/\s*zone)/i;
+
+      function isAutoCoreSpecClient(row) {
+        if (!row || typeof row !== 'object') return true;
+        const labels = Object.values(row.label || {}).map((x) => String(x || '').trim());
+        return labels.some((l) => l && AUTO_CORE_SPEC_RE_CLIENT.test(l));
+      }
+
+      function renderAutoCorePreview() {
+        const box = document.getElementById('auto-core-specs-preview');
+        if (!box) return;
+        const gross = Number(document.getElementById('v-gross').value || 0);
+        const net = Number(document.getElementById('v-net').value || 0);
+        const land = Number(document.getElementById('v-land').value || 0);
+        const zone = document.getElementById('v-zone').value.trim();
+        const bedsNum = Number(document.getElementById('v-beds').value || 0);
+        const bedsLbl = document.getElementById('v-beds-label').value.trim();
+        const baths = Number(document.getElementById('v-baths').value || 0);
+        const hasPool = document.getElementById('v-pool').checked;
+        const cleanFile = document.getElementById('v-clean').checked;
+
+        const pills = [];
+        if (gross > 0 && net > 0) pills.push(`Brüt / Net: ${gross} m² / ${net} m²`);
+        else if (gross > 0) pills.push(`Brüt Alan: ${gross} m²`);
+        else if (net > 0) pills.push(`Kapalı Alan (Net): ${net} m²`);
+
+        if (land > 0) pills.push(`Müstakil Arsa: ${land.toLocaleString('tr-TR')} m²`);
+
+        const roomStr = bedsLbl || (bedsNum > 0 ? `${bedsNum} Oda` : '');
+        if (roomStr && baths > 0) pills.push(`Oda / Banyo: ${roomStr} · ${baths} Banyo`);
+        else if (roomStr) pills.push(`Oda Düzeni: ${roomStr}`);
+        else if (baths > 0) pills.push(`Banyo: ${baths}`);
+
+        if (zone) pills.push(`Etap: ${zone}`);
+        if (hasPool) pills.push(`Havuz: Müstakil Yüzme Havuzu`);
+        if (cleanFile) pills.push(`Tapu: Müstakil Tapu · Takyidatsız`);
+
+        if (!pills.length) {
+          box.innerHTML = '<span style="color:var(--muted);">1. Bölümdeki tüm alanlar boş — detay tablosunda otomatik temel satır gösterilmeyecek.</span>';
+          return;
+        }
+        box.innerHTML = pills
+          .map(
+            (p) =>
+              `<span class="mono" style="background:#fff;border:1px solid #C8DDD5;padding:3px 9px;border-radius:999px;font-size:11.5px;">✓ ${escapeHtml(p)}</span>`
+          )
+          .join('');
+      }
+
+      ['v-gross', 'v-net', 'v-land', 'v-zone', 'v-beds', 'v-beds-label', 'v-baths'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', renderAutoCorePreview);
+      });
+      ['v-pool', 'v-clean'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('change', renderAutoCorePreview);
+      });
+      ['v-rent', 'v-yield'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('input', () => {
+            const hasVal =
+              Number(document.getElementById('v-rent').value || 0) > 0 ||
+              Number(document.getElementById('v-yield').value || 0) > 0;
+            document.getElementById('v-show-yield').checked = hasVal;
+          });
+        }
+      });
+
+      // ==================== SPECS EDITOR (EXTRA KEY FACTS) ====================
       function renderSpecsEditor() {
         const list = document.getElementById('specs-list');
         if (!specsDraft.length) {
-          list.innerHTML = '<div style="padding:12px;color:var(--muted);font-size:13px;">Henüz özellik satırı yok. Yukarıdan otomatik oluşturabilir veya "+ Özellik Satırı Ekle" butonunu kullanabilirsiniz.</div>';
+          list.innerHTML = '<div style="padding:10px 12px;color:var(--muted);font-size:12.5px;">Ekstra özellik satırı eklenmedi (sadece yukarıdaki otomatik temel satırlar gösterilir). İsterseniz hızlı butonlardan veya "+ Ekstra Özellik Ekle" ile ekleyebilirsiniz.</div>';
           return;
         }
         list.innerHTML = specsDraft
@@ -1272,52 +1417,22 @@
         renderSpecsEditor();
       });
 
-      document.getElementById('autofill-specs-btn').addEventListener('click', () => {
-        const gross = Number(document.getElementById('v-gross').value || 0);
-        const net = Number(document.getElementById('v-net').value || 0);
-        const land = Number(document.getElementById('v-land').value || 0);
-        const bedsLbl = document.getElementById('v-beds-label').value || document.getElementById('v-beds').value;
-        const baths = document.getElementById('v-baths').value || '';
-        const price = Number(document.getElementById('v-price').value || 0);
-        const m2Price = gross > 0 && price > 0 ? '$' + Math.round(price / gross).toLocaleString('en-US') + ' / m²' : '';
-
-        specsDraft = [
-          {
-            label: { TR: 'Brüt / Net İç Kullanım', EN: 'Gross / Net Interior', RU: 'Общая / чистая площадь', AR: 'المساحة الإجمالية / الصافية' },
-            value: { TR: `${gross} m² / ${net} m²`, EN: `${gross} m² / ${net} m²`, RU: `${gross} м² / ${net} м²`, AR: `${gross} م² / ${net} م²` },
-            highlight: false,
-          },
-          {
-            label: { TR: 'Müstakil Arsa Payı', EN: 'Private Land Parcel', RU: 'Площадь участка', AR: 'مساحة الأرض الخاصة' },
-            value: { TR: `${land.toLocaleString('tr-TR')} m²`, EN: `${land.toLocaleString('en-US')} m²`, RU: `${land} м²`, AR: `${land} م²` },
-            highlight: false,
-          },
-          {
-            label: { TR: 'Oda / Banyo Sayısı', EN: 'Bedrooms / Bathrooms', RU: 'Спальни / ванные', AR: 'غرف النوم / الحمامات' },
-            value: { TR: `${bedsLbl} / ${baths} Banyo`, EN: `${bedsLbl} / ${baths}`, RU: `${bedsLbl} / ${baths}`, AR: `${bedsLbl} / ${baths}` },
-            highlight: false,
-          },
-        ];
-        if (m2Price) {
-          specsDraft.push({
-            label: { TR: 'm² Birim Fiyatı', EN: 'Price per m²', RU: 'Цена за м²', AR: 'سعر المتر المربع' },
-            value: { TR: m2Price, EN: m2Price, RU: m2Price, AR: m2Price },
-            highlight: false,
-          });
-        }
-        specsDraft.push({
-          label: { TR: 'Tapu Durumu', EN: 'Title Deed (Tapu)', RU: 'Титул собственности (Tapu)', AR: 'سند الملكية (الطابو)' },
-          value: { TR: 'Müstakil Tapu · Takyidatsız', EN: 'Freehold · Unencumbered', RU: 'Полная собственность · Без обременений', AR: 'ملكية حرة · خالٍ من الرهون' },
-          highlight: true,
-        });
-        renderSpecsEditor();
-        toast('Özellikler tablosu oluşturuldu');
-      });
-
       const SPEC_PRESETS = {
         floors: {
           label: { TR: 'Kat Dağılımı', EN: 'Floor Distribution', RU: 'Этажность', AR: 'توزيع الطوابق' },
           value: { TR: 'Zemin + 1. Kat + Çatı Piyesi', EN: 'Ground + First + Penthouse Level', RU: '3 этажа', AR: '3 طوابق' },
+        },
+        wintergarden: {
+          label: { TR: 'Kış Bahçesi', EN: 'Winter Garden', RU: 'Зимний сад', AR: 'حديقة شتوية' },
+          value: { TR: 'Dört Mevsim Isıtmalı Cam Kış Bahçesi', EN: 'Four-Season Heated Glass Winter Garden', RU: 'Всесезонный отапливаемый зимний сад', AR: 'حديقة شتوية زجاجية مدفأة لأربعة فصول' },
+        },
+        spa: {
+          label: { TR: 'Wellness & Spa', EN: 'Wellness & Spa', RU: 'Велнес и СПА', AR: 'السبا والحمام التركي' },
+          value: { TR: 'Özel Türk Hamamı · Sauna', EN: 'Private Turkish Hammam · Sauna', RU: 'Турецкий хаммам · Сауна', AR: 'حمام تركي خاص · ساونا' },
+        },
+        waterwell: {
+          label: { TR: 'Su & Peyzaj Altyapısı', EN: 'Water & Landscape System', RU: 'Водоснабжение и полив', AR: 'نظام المياه والري' },
+          value: { TR: 'Özel Artezyen Su Kuyusu · Otomatik Sulama', EN: 'Private Artesian Well · Automated Irrigation', RU: 'Артезианская скважина · Автополив', AR: 'بئر ارتوازي خاص · نظام ري أوتوماتيكي' },
         },
         pool: {
           label: { TR: 'Havuz & Teras', EN: 'Pool & Terrace', RU: 'Бассейн и терраса', AR: 'المسبح والتراس' },
@@ -1420,9 +1535,155 @@
         renderDossierEditor();
       });
 
+      // ==================== AI AUTO-TRANSLATE ====================
+      document.getElementById('auto-translate-on-save').addEventListener('change', (e) => {
+        e.target.dataset.touched = '1';
+      });
+
+      document.getElementById('clear-other-langs-btn').addEventListener('click', () => {
+        flushI18nInputs();
+        const others = ['TR', 'EN', 'RU', 'AR'].filter((l) => l !== editorLang);
+        for (const l of others) {
+          delete i18nDraft.title_i18n[l];
+          delete i18nDraft.badge_feature_i18n[l];
+          delete i18nDraft.hero_card_subtitle_i18n[l];
+          delete i18nDraft.summary_i18n[l];
+          specsDraft.forEach((s) => {
+            if (s.label) delete s.label[l];
+            if (s.value) delete s.value[l];
+          });
+        }
+        toast(`Diğer diller temizlendi — site ${editorLang} metinlerini baz alacak (veya AI ile çevirebilirsiniz)`);
+      });
+
+      async function runAutoTranslate({ promptForKeyIfMissing = true } = {}) {
+        flushI18nInputs();
+        if (!aiConfig.hasKey) {
+          if (!promptForKeyIfMissing) return false;
+          const entered = window.prompt(
+            'Otomatik çeviri için Google Gemini (AIza...) veya OpenAI (sk-...) API anahtarınızı yapıştırın.\n(Ücretsiz Gemini anahtarı: https://aistudio.google.com/apikey)'
+          );
+          if (!entered || !entered.trim()) return false;
+          const saved = await api('/api/admin/ai-config', {
+            method: 'PUT',
+            body: JSON.stringify({ apiKey: entered.trim() }),
+          });
+          aiConfig = saved;
+          renderAiConfigUI();
+          toast('API anahtarı kaydedildi, çeviri başlatılıyor...');
+        }
+
+        const src = editorLang;
+        const fields = {
+          title: i18nDraft.title_i18n[src] || '',
+          badge_feature: i18nDraft.badge_feature_i18n[src] || '',
+          hero_card_subtitle: i18nDraft.hero_card_subtitle_i18n[src] || '',
+          summary: i18nDraft.summary_i18n[src] || '',
+          specs: specsDraft.map((s) => ({
+            label: s.label?.[src] || s.label?.TR || s.label?.EN || '',
+            value: s.value?.[src] || s.value?.TR || s.value?.EN || '',
+          })),
+          dossier: dossierDraft.map((d) => ({
+            title: d.title?.[src] || d.title?.TR || d.title?.EN || '',
+            subtitle: d.subtitle?.[src] || d.subtitle?.TR || d.subtitle?.EN || '',
+            status: d.status?.[src] || d.status?.TR || d.status?.EN || '',
+          })),
+        };
+
+        const res = await api('/api/admin/translate', {
+          method: 'POST',
+          body: JSON.stringify({ sourceLang: src, fields }),
+        });
+
+        const trMap = res.translations || {};
+        for (const [lang, obj] of Object.entries(trMap)) {
+          if (!obj || typeof obj !== 'object') continue;
+          if (typeof obj.title === 'string') i18nDraft.title_i18n[lang] = obj.title;
+          if (typeof obj.badge_feature === 'string') i18nDraft.badge_feature_i18n[lang] = obj.badge_feature;
+          if (typeof obj.hero_card_subtitle === 'string') i18nDraft.hero_card_subtitle_i18n[lang] = obj.hero_card_subtitle;
+          if (typeof obj.summary === 'string') i18nDraft.summary_i18n[lang] = obj.summary;
+
+          if (Array.isArray(obj.specs)) {
+            obj.specs.forEach((sp, idx) => {
+              if (!specsDraft[idx] || !sp) return;
+              specsDraft[idx].label = specsDraft[idx].label || {};
+              specsDraft[idx].value = specsDraft[idx].value || {};
+              if (typeof sp.label === 'string') specsDraft[idx].label[lang] = sp.label;
+              if (typeof sp.value === 'string') specsDraft[idx].value[lang] = sp.value;
+            });
+          }
+
+          if (Array.isArray(obj.dossier)) {
+            obj.dossier.forEach((ds, idx) => {
+              if (!dossierDraft[idx] || !ds) return;
+              dossierDraft[idx].title = dossierDraft[idx].title || {};
+              dossierDraft[idx].subtitle = dossierDraft[idx].subtitle || {};
+              dossierDraft[idx].status = dossierDraft[idx].status || {};
+              if (typeof ds.title === 'string') dossierDraft[idx].title[lang] = ds.title;
+              if (typeof ds.subtitle === 'string') dossierDraft[idx].subtitle[lang] = ds.subtitle;
+              if (typeof ds.status === 'string') dossierDraft[idx].status[lang] = ds.status;
+            });
+          }
+        }
+
+        populateI18nInputs();
+        renderSpecsEditor();
+        renderDossierEditor();
+        return true;
+      }
+
+      document.getElementById('auto-translate-btn').addEventListener('click', async () => {
+        const btn = document.getElementById('auto-translate-btn');
+        const orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Çevriliyor (EN · RU · AR)...';
+        try {
+          const ok = await runAutoTranslate({ promptForKeyIfMissing: true });
+          if (ok) toast('Başlık, açıklama ve özellikler 4 dile çevrildi — "Villayı Kaydet" ile kaydedin');
+        } catch (err) {
+          toast('Çeviri hatası: ' + err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = orig;
+        }
+      });
+
+      document.getElementById('save-ai-key-btn').addEventListener('click', async () => {
+        const inp = document.getElementById('set-ai-key');
+        const val = inp.value.trim();
+        try {
+          const res = await api('/api/admin/ai-config', {
+            method: 'PUT',
+            body: JSON.stringify({ apiKey: val }),
+          });
+          aiConfig = res;
+          inp.value = '';
+          renderAiConfigUI();
+          toast(res.hasKey ? 'AI Çeviri API anahtarı kaydedildi!' : 'AI Çeviri anahtarı kaldırıldı');
+        } catch (err) {
+          toast('Hata: ' + err.message);
+        }
+      });
+
       // ==================== SAVE / DELETE VILLA ====================
       document.getElementById('save-villa-btn').addEventListener('click', async () => {
         flushI18nInputs();
+        const btn = document.getElementById('save-villa-btn');
+        btn.disabled = true;
+
+        if (document.getElementById('auto-translate-on-save').checked && aiConfig.hasKey) {
+          btn.textContent = '4 Dile Çevriliyor...';
+          try {
+            await runAutoTranslate({ promptForKeyIfMissing: false });
+          } catch (err) {
+            toast('Çeviri uyarısı (kayda devam ediliyor): ' + err.message);
+          }
+        }
+
+        const rentVal = Number(document.getElementById('v-rent').value || 0);
+        const yieldVal = Number(document.getElementById('v-yield').value || 0);
+        const showYield = document.getElementById('v-show-yield').checked && (rentVal > 0 || yieldVal > 0);
+
         const payload = {
           ref_code: document.getElementById('v-ref').value.trim(),
           slug: document.getElementById('v-slug').value.trim(),
@@ -1435,15 +1696,15 @@
           bedrooms: Number(document.getElementById('v-beds').value || 0),
           bedrooms_label: document.getElementById('v-beds-label').value.trim(),
           bathrooms: Number(document.getElementById('v-baths').value || 0),
-          est_annual_rent_usd: Number(document.getElementById('v-rent').value || 0),
-          net_yield_pct: Number(document.getElementById('v-yield').value || 0),
+          est_annual_rent_usd: rentVal,
+          net_yield_pct: yieldVal,
           is_featured: document.getElementById('v-featured').checked,
           is_hero_card: document.getElementById('v-herocard').checked,
           has_pool: document.getElementById('v-pool').checked,
           clean_file_verified: document.getElementById('v-clean').checked,
           citizenship_eligible: document.getElementById('v-eligible').checked,
           listed_at_index: document.getElementById('v-index').checked,
-          show_yield_card: document.getElementById('v-show-yield').checked,
+          show_yield_card: showYield,
           video_url: document.getElementById('v-video-url').value.trim(),
           tour_3d_url: document.getElementById('v-tour-url').value.trim(),
           floor_plan_url: document.getElementById('v-plan-url').value.trim(),
@@ -1455,8 +1716,6 @@
           dossier_json: dossierDraft,
         };
 
-        const btn = document.getElementById('save-villa-btn');
-        btn.disabled = true;
         btn.textContent = 'Kaydediliyor...';
         try {
           if (currentVilla) {
