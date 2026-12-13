@@ -1011,7 +1011,8 @@
         const chk = document.getElementById('auto-translate-on-save');
         if (badge) {
           if (aiConfig.hasKey) {
-            const pName = aiConfig.provider === 'openai' ? 'OpenAI' : 'Google Gemini';
+            const pMap = { openai: 'OpenAI', groq: 'Groq AI', openrouter: 'OpenRouter', gemini: 'Google Gemini' };
+            const pName = pMap[aiConfig.provider] || 'Google Gemini';
             badge.className = 'badge badge-pub';
             badge.textContent = `Aktif (${pName}: ${aiConfig.maskedKey})`;
           } else {

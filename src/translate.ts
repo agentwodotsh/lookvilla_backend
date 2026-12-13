@@ -16,14 +16,16 @@ export type TranslatedByLang = Partial<Record<LangCode, TranslateSourceFields>>;
 
 export interface AiConfigInfo {
   hasKey: boolean;
-  provider: 'gemini' | 'openai' | 'none';
+  provider: 'gemini' | 'openai' | 'groq' | 'openrouter' | 'none';
   maskedKey: string;
   rawKey: string;
 }
 
-function detectProvider(key: string): 'gemini' | 'openai' | 'none' {
+function detectProvider(key: string): 'gemini' | 'openai' | 'groq' | 'openrouter' | 'none' {
   const k = key.trim();
   if (!k) return 'none';
+  if (k.startsWith('gsk_')) return 'groq';
+  if (k.startsWith('sk-or-')) return 'openrouter';
   if (k.startsWith('sk-')) return 'openai';
   return 'gemini';
 }
@@ -108,15 +110,21 @@ async function callGemini(apiKey: string, systemPrompt: string, userJson: string
   throw new Error(lastErr);
 }
 
-async function callOpenAI(apiKey: string, systemPrompt: string, userJson: string): Promise<any> {
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+async function callOpenAICompatible(
+  endpoint: string,
+  model: string,
+  apiKey: string,
+  systemPrompt: string,
+  userJson: string
+): Promise<any> {
+  const res = await fetch(endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: 'gpt-4o-mini',
+      model,
       temperature: 0.2,
       response_format: { type: 'json_object' },
       messages: [
@@ -128,11 +136,12 @@ async function callOpenAI(apiKey: string, systemPrompt: string, userJson: string
 
   const data: any = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data?.error?.message || `OpenAI HTTP ${res.status}`);
+    throw new Error(data?.error?.message || `API HTTP ${res.status}`);
   }
   const rawText = data?.choices?.[0]?.message?.content || '';
-  if (!rawText) throw new Error('OpenAI bos yanit dondu.');
-  return JSON.parse(rawText);
+  if (!rawText) throw new Error('API bos yanit dondu.');
+  const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+  return JSON.parse(cleaned);
 }
 
 export async function translateVillaContent(
@@ -179,10 +188,34 @@ export async function translateVillaContent(
   const systemPrompt = buildSystemPrompt(sourceLang, targetLangs);
   const userJson = JSON.stringify(payload);
 
-  const parsed =
-    cfg.provider === 'openai'
-      ? await callOpenAI(cfg.rawKey, systemPrompt, userJson)
-      : await callGemini(cfg.rawKey, systemPrompt, userJson);
+  let parsed: any;
+  if (cfg.provider === 'groq') {
+    parsed = await callOpenAICompatible(
+      'https://api.groq.com/openai/v1/chat/completions',
+      'llama-3.3-70b-versatile',
+      cfg.rawKey,
+      systemPrompt,
+      userJson
+    );
+  } else if (cfg.provider === 'openrouter') {
+    parsed = await callOpenAICompatible(
+      'https://openrouter.ai/api/v1/chat/completions',
+      'google/gemini-2.0-flash-001',
+      cfg.rawKey,
+      systemPrompt,
+      userJson
+    );
+  } else if (cfg.provider === 'openai') {
+    parsed = await callOpenAICompatible(
+      'https://api.openai.com/v1/chat/completions',
+      'gpt-4o-mini',
+      cfg.rawKey,
+      systemPrompt,
+      userJson
+    );
+  } else {
+    parsed = await callGemini(cfg.rawKey, systemPrompt, userJson);
+  }
 
   const out: TranslatedByLang = {};
   for (const lang of targetLangs) {
