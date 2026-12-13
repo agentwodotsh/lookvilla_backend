@@ -6,8 +6,10 @@ import { processImageBuffer } from './media.js';
 
 export const DEFAULT_SETTINGS = {
   rates: {
-    TRY: 36,
-    EUR: 0.92,
+    TRY: 51.11,
+    EUR: 0.9243,
+    auto_tcmb: true,
+    source: 'TCMB',
   },
   stats: {
     portfolio_count: '1,040+',

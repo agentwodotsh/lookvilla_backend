@@ -784,15 +784,27 @@
           </div>
 
           <div class="card">
-            <h2 class="section-title" style="font-size:17px;margin-bottom:14px;">Döviz Çarpanları & Ana Sayfa Sayaçları</h2>
+            <div class="section-head" style="margin-bottom:14px;">
+              <div>
+                <h2 class="section-title" style="font-size:17px;">Döviz Çarpanları (TCMB Canlı Kur) & Ana Sayfa Sayaçları</h2>
+                <p id="tcmb-status-lbl" class="mono" style="font-size:12px;color:var(--sage);margin-top:2px;">TCMB Günlük Döviz Satış Kurları (Saatlik Otomatik Senkron)</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <label class="check-item" style="font-size:12px;">
+                  <input type="checkbox" id="set-auto-tcmb" checked />
+                  TCMB'den Otomatik Güncelle
+                </label>
+                <button type="button" id="sync-tcmb-btn" class="btn btn-sm btn-dark">TCMB'den Şimdi Çek</button>
+              </div>
+            </div>
             <div class="grid-3" style="margin-bottom:16px;">
               <div class="field">
-                <label>1 USD = ? TRY (₺)</label>
-                <input type="number" step="0.01" id="set-rate-try" class="input mono" />
+                <label>1 USD = ? TRY (₺) — TCMB Döviz Satış</label>
+                <input type="number" step="0.0001" id="set-rate-try" class="input mono" />
               </div>
               <div class="field">
-                <label>1 USD = ? EUR (€)</label>
-                <input type="number" step="0.001" id="set-rate-eur" class="input mono" />
+                <label>1 USD = ? EUR (€) — TCMB Çapraz Kur</label>
+                <input type="number" step="0.0001" id="set-rate-eur" class="input mono" />
               </div>
               <div class="field">
                 <label>Endeks Ort. m² Fiyatı (USD)</label>
@@ -2396,8 +2408,20 @@
 
       function renderSettings() {
         if (!settingsDraft) return;
-        document.getElementById('set-rate-try').value = settingsDraft.rates?.TRY ?? 36;
-        document.getElementById('set-rate-eur').value = settingsDraft.rates?.EUR ?? 0.92;
+        document.getElementById('set-rate-try').value = settingsDraft.rates?.TRY ?? 51.11;
+        document.getElementById('set-rate-eur').value = settingsDraft.rates?.EUR ?? 0.9243;
+        document.getElementById('set-auto-tcmb').checked = settingsDraft.rates?.auto_tcmb !== false;
+        const tcmbLbl = document.getElementById('tcmb-status-lbl');
+        if (tcmbLbl) {
+          const bDate = settingsDraft.rates?.bulletin_date;
+          const bNo = settingsDraft.rates?.bulletin_no;
+          const eurTry = settingsDraft.rates?.eur_try;
+          if (bDate) {
+            tcmbLbl.textContent = `TCMB Bülten: ${bDate}${bNo ? ' (' + bNo + ')' : ''} · 1$ = ${settingsDraft.rates.TRY} ₺${eurTry ? ' · 1€ = ' + eurTry + ' ₺' : ''}`;
+          } else {
+            tcmbLbl.textContent = 'TCMB Günlük Döviz Satış Kurları (Saatlik Otomatik Senkron)';
+          }
+        }
         document.getElementById('set-avg-m2').value = settingsDraft.price_index?.avg_m2_usd ?? 2210;
 
         document.getElementById('set-stat-count').value = settingsDraft.stats?.portfolio_count ?? '1,040+';
@@ -2475,11 +2499,29 @@
         renderZonesEditor();
       });
 
+      document.getElementById('sync-tcmb-btn').addEventListener('click', async () => {
+        const btn = document.getElementById('sync-tcmb-btn');
+        btn.disabled = true;
+        btn.textContent = 'TCMB Çekiliyor...';
+        try {
+          const res = await api('/api/admin/rates/sync-tcmb', { method: 'POST' });
+          settingsDraft = res.settings;
+          renderSettings();
+          toast(`TCMB kurları güncellendi: 1$ = ${res.tcmb.TRY} ₺ · 1$ = ${res.tcmb.EUR} €`);
+        } catch (err) {
+          toast('TCMB hatası: ' + err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "TCMB'den Şimdi Çek";
+        }
+      });
+
       document.getElementById('save-settings-btn').addEventListener('click', async () => {
-        settingsDraft.rates = {
-          TRY: Number(document.getElementById('set-rate-try').value || 36),
-          EUR: Number(document.getElementById('set-rate-eur').value || 0.92),
-        };
+        settingsDraft.rates = Object.assign({}, settingsDraft.rates || {}, {
+          TRY: Number(document.getElementById('set-rate-try').value || 51.11),
+          EUR: Number(document.getElementById('set-rate-eur').value || 0.9243),
+          auto_tcmb: document.getElementById('set-auto-tcmb').checked,
+        });
         settingsDraft.price_index.avg_m2_usd = Number(document.getElementById('set-avg-m2').value || 2210);
         settingsDraft.stats = {
           portfolio_count: document.getElementById('set-stat-count').value,

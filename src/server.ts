@@ -32,6 +32,7 @@ import {
 } from './media.js';
 import { DEFAULT_SETTINGS, runSeed } from './seed.js';
 import { getAiConfig, saveAiApiKey, translateVillaContent } from './translate.js';
+import { startTcmbAutoRefresh, syncTcmbIntoSettings } from './tcmb.js';
 
 const AUTO_CORE_SPEC_RE =
   /^(brüt\s*\/\s*net|brüt kullanım|kapalı kullanım|net iç|gross\s*\/\s*net|gross interior|net interior|müstakil arsa|arsa payı|arsa alanı|private land|площадь участка|مساحة الأرض|oda\s*\/\s*banyo|oda düzeni|yatak odası|banyo sayısı|bedrooms\s*\/\s*bathrooms|room layout|спальни\s*\/\s*ванные|غرف النوم|tapu durumu|title deed|титул собственности|سند الملكية|m² birim fiyat|price per m²|konum\s*\/\s*etap|bölge\s*\/\s*etap|district\s*\/\s*zone)/i;
@@ -121,6 +122,8 @@ async function getSettings() {
 async function start() {
   await initDb();
   await runSeed();
+  await syncTcmbIntoSettings(false);
+  startTcmbAutoRefresh();
 
   const app = Fastify({
     logger: false,
@@ -729,6 +732,14 @@ async function start() {
       console.error('[translate] Failed:', err);
       return reply.code(400).send({ error: err?.message || 'Ceviri sirasinda hata olustu.' });
     }
+  });
+
+  app.post('/api/admin/rates/sync-tcmb', { preHandler: requireAdmin }, async (_req, reply) => {
+    const tcmb = await syncTcmbIntoSettings(true);
+    if (!tcmb) {
+      return reply.code(502).send({ error: 'TCMB sunucusundan kur alinamadi.' });
+    }
+    return { ok: true, tcmb, settings: await getSettings() };
   });
 
   app.get('/api/admin/settings', { preHandler: requireAdmin }, async () => ({
