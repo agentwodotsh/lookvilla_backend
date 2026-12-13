@@ -222,9 +222,57 @@ async function getSettings() {
   return res.rows[0]?.value || DEFAULT_SETTINGS;
 }
 
+async function migrateLegacyContactSettings(): Promise<void> {
+  try {
+    const res = await query<{ value: any }>('SELECT value FROM site_settings WHERE key = $1', ['general']);
+    const cur = res.rows[0]?.value;
+    if (!cur?.contact) return;
+
+    const rawJson = JSON.stringify(cur.contact);
+    const hasLegacyContact =
+      /555\s*01\s*94|90212555019|Selin Demir|Kerem Aksoy|Elena Volkov|Tariq Al-Mansoor|Bulvarı No: 18/i.test(rawJson);
+
+    if (!hasLegacyContact) return;
+
+    const nextContact = {
+      ...cur.contact,
+      main_phone:
+        /555\s*01\s*94/i.test(String(cur.contact.main_phone || ''))
+          ? DEFAULT_SETTINGS.contact.main_phone
+          : cur.contact.main_phone,
+      main_whatsapp:
+        /90212555019/i.test(String(cur.contact.main_whatsapp || ''))
+          ? DEFAULT_SETTINGS.contact.main_whatsapp
+          : cur.contact.main_whatsapp,
+      email:
+        /lookvilla\.istanbul|lookrealty\.istanbul/i.test(String(cur.contact.email || ''))
+          ? ''
+          : cur.contact.email,
+      address:
+        /Bulvarı No: 18/i.test(JSON.stringify(cur.contact.address || {}))
+          ? DEFAULT_SETTINGS.contact.address
+          : cur.contact.address,
+      hours:
+        /09:30/i.test(JSON.stringify(cur.contact.hours || {}))
+          ? DEFAULT_SETTINGS.contact.hours
+          : cur.contact.hours,
+      desks: DEFAULT_SETTINGS.contact.desks,
+    };
+
+    await query(
+      `UPDATE site_settings SET value = $1::jsonb, updated_at = NOW() WHERE key = 'general'`,
+      [JSON.stringify({ ...cur, contact: nextContact })]
+    );
+    console.log('[migration] Updated legacy contact & advisor desks to Sedat Koç & Feyyaz Taşçı');
+  } catch (err) {
+    console.error('[migration] Contact migration warning:', err);
+  }
+}
+
 async function start() {
   await initDb();
   await runSeed();
+  await migrateLegacyContactSettings();
   await cleanupStaleSeedTranslations();
   await syncTcmbIntoSettings(false);
   startTcmbAutoRefresh();
