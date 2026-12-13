@@ -65,6 +65,109 @@ function resolveBedrooms(rawBeds: any, bedsLabel: any): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
+function stripStaleSeedLangs(titleObjRaw: any, sumObjRaw: any): { titleObj: any; sumObj: any; changed: boolean } {
+  const titleObj = Object.assign({}, titleObjRaw || {});
+  const sumObj = Object.assign({}, sumObjRaw || {});
+  const trTitle = String(titleObj.TR || '').trim();
+  const trSum = String(sumObj.TR || '').trim();
+  let changed = false;
+
+  if (trTitle && !/sedir/i.test(trTitle)) {
+    for (const lang of ['EN', 'RU', 'AR']) {
+      if (/sedir|سدير/i.test(String(titleObj[lang] || ''))) {
+        delete titleObj[lang];
+        changed = true;
+      }
+      if (/sedir|سدير/i.test(String(sumObj[lang] || '')) || (/2[.,\s]?150/.test(String(sumObj[lang] || '')) && !/2[.,\s]?150/.test(trSum))) {
+        delete sumObj[lang];
+        changed = true;
+      }
+    }
+  }
+  if (trTitle && !/akdeniz/i.test(trTitle)) {
+    for (const lang of ['EN', 'RU', 'AR']) {
+      if (/akdeniz|أكدنيز/i.test(String(titleObj[lang] || ''))) {
+        delete titleObj[lang];
+        changed = true;
+      }
+      if (/akdeniz|أكدنيز/i.test(String(sumObj[lang] || ''))) {
+        delete sumObj[lang];
+        changed = true;
+      }
+    }
+  }
+  return { titleObj, sumObj, changed };
+}
+
+async function cleanupStaleSeedTranslations(): Promise<void> {
+  try {
+    const rows = await query<{
+      id: number;
+      title_i18n: any;
+      badge_feature_i18n: any;
+      hero_card_subtitle_i18n: any;
+      summary_i18n: any;
+      specs_json: any;
+      dossier_json: any;
+    }>('SELECT id, title_i18n, badge_feature_i18n, hero_card_subtitle_i18n, summary_i18n, specs_json, dossier_json FROM villas');
+
+    const cfg = await getAiConfig().catch(() => null);
+
+    for (const v of rows.rows) {
+      const { titleObj, sumObj, changed: i18nChanged } = stripStaleSeedLangs(v.title_i18n, v.summary_i18n);
+      const cleanedSpecs = sanitizeExtraSpecs(v.specs_json);
+      const specsChanged = JSON.stringify(cleanedSpecs) !== JSON.stringify(v.specs_json || []);
+
+      if (!i18nChanged && !specsChanged) continue;
+
+      const badgeObj = Object.assign({}, v.badge_feature_i18n || {});
+      const heroSubObj = Object.assign({}, v.hero_card_subtitle_i18n || {});
+      const dossierArr = sanitizeDossierRows(v.dossier_json);
+
+      if (cfg?.hasKey && titleObj.TR && (!titleObj.EN || !sumObj.EN)) {
+        try {
+          const trRes = await translateVillaContent('TR', {
+            title: titleObj.TR || '',
+            badge_feature: badgeObj.TR || '',
+            hero_card_subtitle: heroSubObj.TR || '',
+            summary: sumObj.TR || '',
+            specs: cleanedSpecs.map((s: any) => ({ label: s.label?.TR || '', value: s.value?.TR || '' })),
+            dossier: dossierArr.map((d: any) => ({
+              title: d.title?.TR || '',
+              subtitle: d.subtitle?.TR || '',
+              status: d.status?.TR || '',
+            })),
+          });
+          for (const [lang, obj] of Object.entries(trRes)) {
+            if (!obj) continue;
+            if (obj.title) titleObj[lang] = obj.title;
+            if (obj.badge_feature) badgeObj[lang] = obj.badge_feature;
+            if (obj.hero_card_subtitle) heroSubObj[lang] = obj.hero_card_subtitle;
+            if (obj.summary) sumObj[lang] = obj.summary;
+          }
+        } catch {}
+      }
+
+      await query(
+        `UPDATE villas
+         SET title_i18n = $1::jsonb, badge_feature_i18n = $2::jsonb, hero_card_subtitle_i18n = $3::jsonb,
+             summary_i18n = $4::jsonb, specs_json = $5::jsonb, updated_at = NOW()
+         WHERE id = $6`,
+        [
+          JSON.stringify(titleObj),
+          JSON.stringify(badgeObj),
+          JSON.stringify(heroSubObj),
+          JSON.stringify(sumObj),
+          JSON.stringify(cleanedSpecs),
+          v.id,
+        ]
+      );
+    }
+  } catch (err) {
+    console.error('[cleanup] Stale seed i18n cleanup warning:', err);
+  }
+}
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function slugify(s: string): string {
@@ -122,6 +225,7 @@ async function getSettings() {
 async function start() {
   await initDb();
   await runSeed();
+  await cleanupStaleSeedTranslations();
   await syncTcmbIntoSettings(false);
   startTcmbAutoRefresh();
 
@@ -458,10 +562,10 @@ async function start() {
         nextVideoUrl,
         String(b.tour_3d_url ?? existing.rows[0].tour_3d_url).trim(),
         nextFloorPlanUrl,
-        JSON.stringify(b.title_i18n ?? existing.rows[0].title_i18n),
+        JSON.stringify(stripStaleSeedLangs(b.title_i18n ?? existing.rows[0].title_i18n, b.summary_i18n ?? existing.rows[0].summary_i18n).titleObj),
         JSON.stringify(b.badge_feature_i18n ?? existing.rows[0].badge_feature_i18n),
         JSON.stringify(b.hero_card_subtitle_i18n ?? existing.rows[0].hero_card_subtitle_i18n),
-        JSON.stringify(b.summary_i18n ?? existing.rows[0].summary_i18n),
+        JSON.stringify(stripStaleSeedLangs(b.title_i18n ?? existing.rows[0].title_i18n, b.summary_i18n ?? existing.rows[0].summary_i18n).sumObj),
         JSON.stringify(Array.isArray(b.specs_json) ? sanitizeExtraSpecs(b.specs_json) : sanitizeExtraSpecs(existing.rows[0].specs_json)),
         JSON.stringify(Array.isArray(b.dossier_json) ? sanitizeDossierRows(b.dossier_json) : sanitizeDossierRows(existing.rows[0].dossier_json)),
         JSON.stringify(b.yield_note_i18n ?? existing.rows[0].yield_note_i18n),

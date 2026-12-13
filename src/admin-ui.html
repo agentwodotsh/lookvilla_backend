@@ -467,11 +467,11 @@
               <div class="grid-4" style="margin-bottom:14px;">
                 <div class="field">
                   <label>Referans Kodu</label>
-                  <input type="text" id="v-ref" class="input mono" placeholder="TP-104" />
+                  <input type="text" id="v-ref" class="input mono" placeholder="TP-101" />
                 </div>
                 <div class="field">
                   <label>URL Kodu (Query: ?s=...)</label>
-                  <input type="text" id="v-slug" class="input mono" placeholder="sedir" />
+                  <input type="text" id="v-slug" class="input mono" placeholder="tp101" />
                 </div>
                 <div class="field">
                   <label>Yayın Durumu</label>
@@ -491,34 +491,40 @@
               <div class="grid-4" style="margin-bottom:14px;">
                 <div class="field">
                   <label>Brüt İç Alan (m²)</label>
-                  <input type="number" id="v-gross" class="input mono" placeholder="640" />
+                  <input type="number" id="v-gross" class="input mono" placeholder="Boşsa gizlenir" />
                 </div>
                 <div class="field">
                   <label>Net İç Alan (m²)</label>
-                  <input type="number" id="v-net" class="input mono" placeholder="565" />
+                  <input type="number" id="v-net" class="input mono" placeholder="Boşsa gizlenir" />
                 </div>
                 <div class="field">
                   <label>Müstakil Arsa (m²)</label>
-                  <input type="number" id="v-land" class="input mono" placeholder="2150" />
+                  <input type="number" id="v-land" class="input mono" placeholder="Boşsa gizlenir" />
                 </div>
                 <div class="field">
                   <label>Bölge / Etap</label>
-                  <input type="text" id="v-zone" class="input mono" placeholder="TEPEKENT ZONE B" />
+                  <input type="text" id="v-zone" class="input mono" placeholder="Boşsa gizlenir" />
                 </div>
               </div>
 
               <div class="grid-4" style="margin-bottom:14px;">
                 <div class="field">
-                  <label>Yatak Odası Sayısı (Filtre İçin)</label>
-                  <input type="number" id="v-beds" class="input mono" placeholder="6" />
-                </div>
-                <div class="field">
                   <label>Oda Düzeni Etiketi</label>
-                  <input type="text" id="v-beds-label" class="input mono" placeholder="6 + 1" />
+                  <input type="text" id="v-beds-label" class="input mono" placeholder="8+2 (Boşsa gizlenir)" />
                 </div>
                 <div class="field">
-                  <label>Banyo Sayısı</label>
-                  <input type="number" id="v-baths" class="input mono" placeholder="7" />
+                  <label>Yatak Odası Sayısı / Banyo Sayısı</label>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                    <input type="number" id="v-beds" class="input mono" placeholder="Oda" />
+                    <input type="number" id="v-baths" class="input mono" placeholder="Banyo" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label>Vatandaşlık Uygunluğu (Citizenship Eligible)</label>
+                  <select id="v-eligible-select" class="input" style="font-weight:600;">
+                    <option value="true">Uygun — "Citizenship Eligible" Göster</option>
+                    <option value="false">Uygun Değil — Rozeti Gizle</option>
+                  </select>
                 </div>
                 <div class="field">
                   <label>Tahmini Yıllık Kira (USD) / Net % (Opsiyonel)</label>
@@ -534,9 +540,8 @@
                 <label class="check-item"><input type="checkbox" id="v-herocard" /> Ana Sayfa Hero Sağ Alt Kartı Yap</label>
                 <label class="check-item"><input type="checkbox" id="v-pool" checked /> Müstakil Havuzlu</label>
                 <label class="check-item"><input type="checkbox" id="v-clean" checked /> Clean File (Temiz Dosya) Rozeti</label>
-                <label class="check-item"><input type="checkbox" id="v-eligible" checked /> Vatandaşlığa Uygun (Eligible Villa)</label>
                 <label class="check-item"><input type="checkbox" id="v-index" checked /> Tepekent Endeks Fiyatında</label>
-                <label class="check-item"><input type="checkbox" id="v-show-yield" checked /> Detayda Kira Getirisi Kartını Göster</label>
+                <label class="check-item"><input type="checkbox" id="v-show-yield" /> Detayda Kira Getirisi Kartını Göster</label>
               </div>
             </div>
 
@@ -562,7 +567,7 @@
               <div class="grid-3" style="margin-bottom:12px;">
                 <div class="field">
                   <label>Villa Başlığı (<span class="cur-lang-lbl">TR</span>)</label>
-                  <input type="text" id="v-title-i18n" class="input" placeholder="Villa Sedir" />
+                  <input type="text" id="v-title-i18n" class="input" placeholder="Villa Tepekent 1" />
                 </div>
                 <div class="field">
                   <label>Kart Alt Özellik Özeti (<span class="cur-lang-lbl">TR</span>)</label>
@@ -844,7 +849,25 @@
               </div>
               <div class="field">
                 <label>E-posta Adresi</label>
-                <input type="text" id="set-email" class="input mono" />
+                <input type="text" id="set-email" class="input mono" placeholder="Boşsa gizlenir" />
+              </div>
+            </div>
+            <div class="grid-2" style="margin-bottom:16px;">
+              <div class="field">
+                <label>Ofis Adresi (TR — Boşsa Gizlenir)</label>
+                <input type="text" id="set-addr-tr" class="input" placeholder="Tepekent Bulvarı..." />
+              </div>
+              <div class="field">
+                <label>Ofis Adresi (EN — Boşsa TR Gösterilir)</label>
+                <input type="text" id="set-addr-en" class="input" placeholder="Tepekent Boulevard..." />
+              </div>
+              <div class="field">
+                <label>Çalışma Saatleri (TR — Boşsa Gizlenir)</label>
+                <input type="text" id="set-hours-tr" class="input mono" placeholder="Pzt – Paz · 09:30 – 19:00" />
+              </div>
+              <div class="field">
+                <label>Çalışma Saatleri (EN — Boşsa TR Gösterilir)</label>
+                <input type="text" id="set-hours-en" class="input mono" placeholder="Mon – Sun · 09:30 – 19:00" />
               </div>
             </div>
             <div id="desks-editor" class="grid-2"></div>
@@ -1079,6 +1102,7 @@
                     ${v.ref_code ? `<span class="mono" style="font-size:12px;color:var(--muted);">${escapeHtml(v.ref_code)}</span>` : ''}
                     <strong class="serif" style="font-size:18px;">${escapeHtml(title)}</strong>
                     ${statusBadge(v.status)}
+                    ${v.citizenship_eligible ? '<span class="badge badge-pub">Citizenship Eligible</span>' : '<span class="badge badge-draft">Vatandaşlık Rozeti Yok</span>'}
                     ${v.is_featured ? '<span class="badge badge-clay">Vitrin</span>' : ''}
                     ${v.is_hero_card ? '<span class="badge badge-clay">Hero Kartı</span>' : ''}
                   </div>
@@ -1228,13 +1252,26 @@
         document.getElementById('v-herocard').checked = Boolean(v.is_hero_card);
         document.getElementById('v-pool').checked = Boolean(v.has_pool);
         document.getElementById('v-clean').checked = Boolean(v.clean_file_verified);
-        document.getElementById('v-eligible').checked = Boolean(v.citizenship_eligible);
+        document.getElementById('v-eligible-select').value = v.citizenship_eligible ? 'true' : 'false';
         document.getElementById('v-index').checked = Boolean(v.listed_at_index);
         document.getElementById('v-show-yield').checked = Boolean(v.show_yield_card);
 
         document.getElementById('v-video-url').value = v.video_url || '';
         document.getElementById('v-tour-url').value = v.tour_3d_url || '';
         document.getElementById('v-plan-url').value = v.floor_plan_url || '';
+
+        i18nInitialSnap = {
+          title_i18n: Object.assign({}, v.title_i18n || {}),
+          badge_feature_i18n: Object.assign({}, v.badge_feature_i18n || {}),
+          hero_card_subtitle_i18n: Object.assign({}, v.hero_card_subtitle_i18n || {}),
+          summary_i18n: Object.assign({}, v.summary_i18n || {}),
+        };
+        editedLangsPerField = {
+          title_i18n: new Set(),
+          badge_feature_i18n: new Set(),
+          hero_card_subtitle_i18n: new Set(),
+          summary_i18n: new Set(),
+        };
 
         i18nDraft = {
           title_i18n: Object.assign({}, v.title_i18n || {}),
@@ -1256,12 +1293,29 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
+      let i18nInitialSnap = {};
+      let editedLangsPerField = {
+        title_i18n: new Set(),
+        badge_feature_i18n: new Set(),
+        hero_card_subtitle_i18n: new Set(),
+        summary_i18n: new Set(),
+      };
+
       // 4-Language Tab Sync
       function flushI18nInputs() {
-        i18nDraft.title_i18n[editorLang] = document.getElementById('v-title-i18n').value;
-        i18nDraft.badge_feature_i18n[editorLang] = document.getElementById('v-badge-i18n').value;
-        i18nDraft.hero_card_subtitle_i18n[editorLang] = document.getElementById('v-herosub-i18n').value;
-        i18nDraft.summary_i18n[editorLang] = document.getElementById('v-summary-i18n').value;
+        const map = [
+          ['title_i18n', 'v-title-i18n'],
+          ['badge_feature_i18n', 'v-badge-i18n'],
+          ['hero_card_subtitle_i18n', 'v-herosub-i18n'],
+          ['summary_i18n', 'v-summary-i18n'],
+        ];
+        for (const [field, elId] of map) {
+          const val = document.getElementById(elId).value;
+          i18nDraft[field][editorLang] = val;
+          if (val !== (i18nInitialSnap[field]?.[editorLang] || '')) {
+            editedLangsPerField[field].add(editorLang);
+          }
+        }
       }
 
       function populateI18nInputs() {
@@ -1310,6 +1364,7 @@
         const baths = Number(document.getElementById('v-baths').value || 0);
         const hasPool = document.getElementById('v-pool').checked;
         const cleanFile = document.getElementById('v-clean').checked;
+        const citElig = document.getElementById('v-eligible-select').value === 'true';
 
         const pills = [];
         if (gross > 0 && net > 0) pills.push(`Brüt / Net: ${gross} m² / ${net} m²`);
@@ -1325,6 +1380,7 @@
 
         if (zone) pills.push(`Etap: ${zone}`);
         if (hasPool) pills.push(`Havuz: Müstakil Yüzme Havuzu`);
+        if (citElig) pills.push(`Vatandaşlık: Citizenship Eligible`);
         if (cleanFile) pills.push(`Tapu: Müstakil Tapu · Takyidatsız`);
 
         if (!pills.length) {
@@ -1343,7 +1399,7 @@
         const el = document.getElementById(id);
         if (el) el.addEventListener('input', renderAutoCorePreview);
       });
-      ['v-pool', 'v-clean'].forEach((id) => {
+      ['v-pool', 'v-clean', 'v-eligible-select'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('change', renderAutoCorePreview);
       });
@@ -1684,12 +1740,28 @@
         const btn = document.getElementById('save-villa-btn');
         btn.disabled = true;
 
+        let didTranslate = false;
         if (document.getElementById('auto-translate-on-save').checked && aiConfig.hasKey) {
           btn.textContent = '4 Dile Çevriliyor...';
           try {
-            await runAutoTranslate({ promptForKeyIfMissing: false });
+            didTranslate = await runAutoTranslate({ promptForKeyIfMissing: false });
           } catch (err) {
             toast('Çeviri uyarısı (kayda devam ediliyor): ' + err.message);
+          }
+        }
+
+        // Universal stale-translation guard: if a field was edited in e.g. TR without AI translation,
+        // clear untouched older translations in other languages so stale text never overrides new edits.
+        if (!didTranslate) {
+          for (const field of ['title_i18n', 'badge_feature_i18n', 'hero_card_subtitle_i18n', 'summary_i18n']) {
+            const touched = editedLangsPerField[field];
+            if (touched && touched.size > 0) {
+              for (const l of ['TR', 'EN', 'RU', 'AR']) {
+                if (!touched.has(l)) {
+                  delete i18nDraft[field][l];
+                }
+              }
+            }
           }
         }
 
@@ -1715,7 +1787,7 @@
           is_hero_card: document.getElementById('v-herocard').checked,
           has_pool: document.getElementById('v-pool').checked,
           clean_file_verified: document.getElementById('v-clean').checked,
-          citizenship_eligible: document.getElementById('v-eligible').checked,
+          citizenship_eligible: document.getElementById('v-eligible-select').value === 'true',
           listed_at_index: document.getElementById('v-index').checked,
           show_yield_card: showYield,
           video_url: document.getElementById('v-video-url').value.trim(),
@@ -2432,6 +2504,10 @@
         document.getElementById('set-phone').value = settingsDraft.contact?.main_phone ?? '';
         document.getElementById('set-wa').value = settingsDraft.contact?.main_whatsapp ?? '';
         document.getElementById('set-email').value = settingsDraft.contact?.email ?? '';
+        document.getElementById('set-addr-tr').value = settingsDraft.contact?.address?.TR ?? '';
+        document.getElementById('set-addr-en').value = settingsDraft.contact?.address?.EN ?? '';
+        document.getElementById('set-hours-tr').value = settingsDraft.contact?.hours?.TR ?? '';
+        document.getElementById('set-hours-en').value = settingsDraft.contact?.hours?.EN ?? '';
 
         const desks = settingsDraft.contact?.desks || [];
         document.getElementById('desks-editor').innerHTML = desks
@@ -2529,9 +2605,17 @@
           clean_file_pct: document.getElementById('set-stat-clean').value,
           avg_yield: document.getElementById('set-stat-yield').value,
         };
-        settingsDraft.contact.main_phone = document.getElementById('set-phone').value;
-        settingsDraft.contact.main_whatsapp = document.getElementById('set-wa').value;
-        settingsDraft.contact.email = document.getElementById('set-email').value;
+        settingsDraft.contact.main_phone = document.getElementById('set-phone').value.trim();
+        settingsDraft.contact.main_whatsapp = document.getElementById('set-wa').value.trim();
+        settingsDraft.contact.email = document.getElementById('set-email').value.trim();
+        settingsDraft.contact.address = Object.assign({}, settingsDraft.contact.address || {}, {
+          TR: document.getElementById('set-addr-tr').value.trim(),
+          EN: document.getElementById('set-addr-en').value.trim(),
+        });
+        settingsDraft.contact.hours = Object.assign({}, settingsDraft.contact.hours || {}, {
+          TR: document.getElementById('set-hours-tr').value.trim(),
+          EN: document.getElementById('set-hours-en').value.trim(),
+        });
         document.querySelectorAll('[data-desk-adv]').forEach((inp) => {
           settingsDraft.contact.desks[Number(inp.getAttribute('data-desk-adv'))].advisor = inp.value;
         });
