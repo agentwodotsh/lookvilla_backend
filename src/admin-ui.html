@@ -456,6 +456,23 @@
           </div>
 
           <div style="display:flex;flex-direction:column;gap:20px;">
+            <!-- 0. Hızlı AI İlan Oluşturucu -->
+            <div class="card" style="background:linear-gradient(135deg,#FAF6F3 0%,#FFFFFF 100%);border-color:#D7C2BC;">
+              <div class="section-head">
+                <div>
+                  <h2 class="section-title" style="font-size:17px;">0. Hızlı AI İlan Oluşturucu (Kaba Not + Otomatik Düzenleme)</h2>
+                  <p style="font-size:12px;color:var(--muted);">Aşağıya villayla ilgili kaba notunuzu yazın, 6. bölüme sıralamasına bakmadan fotoğrafları atın ve <strong>Villayı Kaydet</strong>’e basın: Gemini kapak fotoğrafını seçer, tüm fotoğrafları kategorize edip sıralar, özellikleri günceller ve 4 dilde başlık + tek paragraf net açıklama üretir.</p>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <button type="button" id="run-ai-automate-btn" class="btn btn-sm btn-primary">AI ile Doldur &amp; Fotoğrafları Düzenle</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>Kaba Villa Notu (Opsiyonel — Arsa, m², Oda, Banyo, Havuz, Fiyat, İskan, Ekstra Detaylar)</label>
+                <textarea id="v-ai-notes" class="input" rows="3" placeholder="Örn: 2000 m² arsa, 550 m² net, 8+2, 6 banyo, ısıtmalı havuz, kış bahçesi, hamam sauna, 3 araçlık kapalı otopark, iskanlı temiz dosya, vatandaşlığa uygun, 1.65M$"></textarea>
+              </div>
+            </div>
+
             <!-- 1. Temel Rakamlar -->
             <div class="card">
               <div class="section-head">
@@ -706,8 +723,8 @@
                 </div>
               </div>
 
-              <div id="photo-need-save-note" style="display:none;padding:16px;background:var(--surface-low);border-radius:8px;color:var(--muted);">
-                Fotoğraf yüklemek için önce aşağıdaki <strong>"Villayı Kaydet"</strong> butonuna basarak villayı oluşturun (kaydeder kaydetmez fotoğraf yükleme alanı açılır).
+              <div id="photo-need-save-note" style="display:none;padding:10px 14px;margin-bottom:12px;background:#F4DED7;border:1px solid #D7C2BC;border-radius:8px;color:var(--ink);font-size:12.5px;">
+                Yeni villa fotoğraf kuyruğu aktif: Fotoğrafları / .zip dosyasını şimdi sürükleyebilir veya <strong>Cmd+V</strong> ile yapıştırabilirsiniz. <strong>"Villayı Kaydet"</strong> dediğinizde fotoğraflar otomatik yüklenir, kategorize edilir ve sıralanır.
               </div>
 
               <div id="photo-manager-wrap">
@@ -722,6 +739,7 @@
                 <div class="photo-toolbar">
                   <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
                     <span style="font-size:12px;font-weight:600;color:var(--muted);margin-right:4px;">Hızlı Sırala:</span>
+                    <button type="button" class="btn btn-sm btn-primary" id="ai-sort-photos-btn">AI ile Kategorize Et &amp; Sırala</button>
                     <button type="button" class="btn btn-sm" id="sort-by-name-btn">Dosya Adı (A→Z)</button>
                     <button type="button" class="btn btn-sm" id="sort-by-cat-btn">Kategoriye Göre Grupla</button>
                     <button type="button" class="btn btn-sm" id="sort-landscape-btn">Yatay Kareler Önce</button>
@@ -753,8 +771,8 @@
             <span id="save-status-lbl" style="font-size:13px;color:#E2E2E3;">Boş bırakılan alanlar sitede otomatik gizlenir.</span>
             <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
               <label class="check-item" style="color:#E2E2E3;font-size:12px;">
-                <input type="checkbox" id="auto-translate-on-save" />
-                Kaydederken 4 dile otomatik çevir (AI)
+                <input type="checkbox" id="ai-automate-on-save" />
+                Kaydederken AI ile başlık, 1 paragraf 4 dil açıklama, özellikler ve fotoğrafları otomatik düzenle
               </label>
               <button type="button" id="save-villa-btn" class="btn btn-primary" style="padding:10px 22px;font-size:14px;">Villayı Kaydet</button>
             </div>
@@ -933,11 +951,21 @@
       let specsDraft = [];
       let dossierDraft = [];
       let photosDraft = [];
+      let pendingPhotoFiles = [];
       let selectedPhotoIds = new Set();
       let settingsDraft = null;
       const SITE_PREVIEW_BASE = window.location.hostname === 'localhost' ? 'http://localhost:4321' : 'https://lookvilla.com';
       let dragSrcPhotoId = null;
       let pasteSeq = 1;
+
+      function clearPendingPhotos() {
+        for (const item of pendingPhotoFiles) {
+          if (item && item.previewUrl) {
+            try { URL.revokeObjectURL(item.previewUrl); } catch {}
+          }
+        }
+        pendingPhotoFiles = [];
+      }
 
       const CAT_LABELS = {
         exterior: 'Dış Cephe & Havuz',
@@ -1043,7 +1071,7 @@
 
       function renderAiConfigUI() {
         const badge = document.getElementById('ai-key-status-badge');
-        const chk = document.getElementById('auto-translate-on-save');
+        const chk = document.getElementById('ai-automate-on-save');
         if (badge) {
           if (aiConfig.hasKey) {
             const pMap = { openai: 'OpenAI', groq: 'Groq AI', openrouter: 'OpenRouter', gemini: 'Google Gemini' };
@@ -1055,7 +1083,7 @@
             badge.textContent = 'API Anahtarı Girilmedi';
           }
         }
-        if (chk && aiConfig.hasKey && chk.dataset.touched !== '1') {
+        if (chk && !currentVilla && aiConfig.hasKey && chk.dataset.touched !== '1') {
           chk.checked = true;
         }
       }
@@ -1172,62 +1200,18 @@
         ];
       }
 
-      async function openVillaEditor(id) {
-        selectedPhotoIds.clear();
-        editorLang = 'TR';
-        updateLangTabsUI();
+      function hydrateVillaEditorFromData(v) {
+        const isSaved = Boolean(v && v.id);
+        if (isSaved) currentVilla = v;
 
-        if (id) {
-          const data = await api('/api/admin/villas/' + id);
-          currentVilla = data.villa;
-        } else {
-          currentVilla = null;
-        }
-
-        document.getElementById('villas-list-view').style.display = 'none';
-        document.getElementById('villa-editor-view').style.display = 'block';
-
-        const v = currentVilla || {
-          ref_code: 'TP-' + (100 + villas.length + 1),
-          slug: '',
-          status: 'published',
-          price_usd: '',
-          gross_m2: '',
-          net_m2: '',
-          land_m2: '',
-          zone: '',
-          bedrooms: '',
-          bedrooms_label: '',
-          bathrooms: '',
-          est_annual_rent_usd: '',
-          net_yield_pct: '',
-          is_featured: true,
-          is_hero_card: false,
-          has_pool: true,
-          clean_file_verified: true,
-          citizenship_eligible: true,
-          listed_at_index: true,
-          show_yield_card: false,
-          video_url: '',
-          tour_3d_url: '',
-          floor_plan_url: '',
-          title_i18n: { TR: '', EN: '', RU: '', AR: '' },
-          badge_feature_i18n: { TR: '', EN: '', RU: '', AR: '' },
-          hero_card_subtitle_i18n: { TR: '', EN: '', RU: '', AR: '' },
-          summary_i18n: { TR: '', EN: '', RU: '', AR: '' },
-          specs_json: [],
-          dossier_json: defaultDossier(),
-          photos: [],
-        };
-
-        document.getElementById('editor-heading').textContent = currentVilla
-          ? 'Villa Düzenle — ' + (v.title_i18n?.TR || v.title_i18n?.EN || v.ref_code)
+        document.getElementById('editor-heading').textContent = isSaved
+          ? 'Villa Düzenle — ' + (v.title_i18n?.TR || v.title_i18n?.EN || v.ref_code || v.slug)
           : 'Yeni Villa Oluştur';
 
-        document.getElementById('delete-villa-btn').style.display = currentVilla ? 'inline-flex' : 'none';
+        document.getElementById('delete-villa-btn').style.display = isSaved ? 'inline-flex' : 'none';
 
         const prevLink = document.getElementById('preview-villa-link');
-        if (currentVilla) {
+        if (isSaved) {
           prevLink.style.display = 'inline-flex';
           prevLink.href = SITE_PREVIEW_BASE + '/villa?s=' + encodeURIComponent(v.slug);
         } else {
@@ -1290,6 +1274,67 @@
         renderDossierEditor();
         renderVideoManager();
         renderPhotoManager();
+      }
+
+      async function openVillaEditor(id) {
+        selectedPhotoIds.clear();
+        clearPendingPhotos();
+        editorLang = 'TR';
+        updateLangTabsUI();
+
+        const notesEl = document.getElementById('v-ai-notes');
+        if (notesEl) notesEl.value = '';
+
+        const aiChk = document.getElementById('ai-automate-on-save');
+        if (aiChk) {
+          aiChk.dataset.touched = '0';
+          aiChk.checked = Boolean(!id && aiConfig.hasKey);
+        }
+
+        if (id) {
+          const data = await api('/api/admin/villas/' + id);
+          currentVilla = data.villa;
+        } else {
+          currentVilla = null;
+        }
+
+        document.getElementById('villas-list-view').style.display = 'none';
+        document.getElementById('villa-editor-view').style.display = 'block';
+
+        const v = currentVilla || {
+          ref_code: 'TP-' + (100 + villas.length + 1),
+          slug: '',
+          status: 'published',
+          price_usd: '',
+          gross_m2: '',
+          net_m2: '',
+          land_m2: '',
+          zone: '',
+          bedrooms: '',
+          bedrooms_label: '',
+          bathrooms: '',
+          est_annual_rent_usd: '',
+          net_yield_pct: '',
+          is_featured: true,
+          is_hero_card: false,
+          has_pool: true,
+          clean_file_verified: true,
+          citizenship_eligible: true,
+          listed_at_index: true,
+          show_yield_card: false,
+          video_url: '',
+          tour_3d_url: '',
+          floor_plan_url: '',
+          title_i18n: { TR: '', EN: '', RU: '', AR: '' },
+          badge_feature_i18n: { TR: '', EN: '', RU: '', AR: '' },
+          hero_card_subtitle_i18n: { TR: '', EN: '', RU: '', AR: '' },
+          summary_i18n: { TR: '', EN: '', RU: '', AR: '' },
+          specs_json: [],
+          dossier_json: defaultDossier(),
+          photos: [],
+        };
+
+        hydrateVillaEditorFromData(v);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
@@ -1604,9 +1649,16 @@
         renderDossierEditor();
       });
 
-      // ==================== AI AUTO-TRANSLATE ====================
-      document.getElementById('auto-translate-on-save').addEventListener('change', (e) => {
+      // ==================== AI AUTO-TRANSLATE & AUTOMATION ====================
+      document.getElementById('ai-automate-on-save').addEventListener('change', (e) => {
         e.target.dataset.touched = '1';
+      });
+
+      document.getElementById('v-ai-notes').addEventListener('input', (e) => {
+        const chk = document.getElementById('ai-automate-on-save');
+        if (e.target.value.trim() && aiConfig.hasKey && chk && chk.dataset.touched !== '1') {
+          chk.checked = true;
+        }
       });
 
       document.getElementById('clear-other-langs-btn').addEventListener('click', () => {
@@ -1625,22 +1677,26 @@
         toast(`Diğer diller temizlendi — site ${editorLang} metinlerini baz alacak (veya AI ile çevirebilirsiniz)`);
       });
 
+      async function ensureAiKey(promptForKeyIfMissing = true) {
+        if (aiConfig.hasKey) return true;
+        if (!promptForKeyIfMissing) return false;
+        const entered = window.prompt(
+          'AI otomasyonu için Google Gemini (AIza... / AQ....) veya OpenAI (sk-...) API anahtarınızı yapıştırın.\n(Ücretsiz Gemini anahtarı: https://aistudio.google.com/apikey)'
+        );
+        if (!entered || !entered.trim()) return false;
+        const saved = await api('/api/admin/ai-config', {
+          method: 'PUT',
+          body: JSON.stringify({ apiKey: entered.trim() }),
+        });
+        aiConfig = saved;
+        renderAiConfigUI();
+        toast('API anahtarı kaydedildi...');
+        return Boolean(aiConfig.hasKey);
+      }
+
       async function runAutoTranslate({ promptForKeyIfMissing = true } = {}) {
         flushI18nInputs();
-        if (!aiConfig.hasKey) {
-          if (!promptForKeyIfMissing) return false;
-          const entered = window.prompt(
-            'Otomatik çeviri için Google Gemini (AIza...) veya OpenAI (sk-...) API anahtarınızı yapıştırın.\n(Ücretsiz Gemini anahtarı: https://aistudio.google.com/apikey)'
-          );
-          if (!entered || !entered.trim()) return false;
-          const saved = await api('/api/admin/ai-config', {
-            method: 'PUT',
-            body: JSON.stringify({ apiKey: entered.trim() }),
-          });
-          aiConfig = saved;
-          renderAiConfigUI();
-          toast('API anahtarı kaydedildi, çeviri başlatılıyor...');
-        }
+        if (!(await ensureAiKey(promptForKeyIfMissing))) return false;
 
         const src = editorLang;
         const fields = {
@@ -1735,24 +1791,24 @@
       });
 
       // ==================== SAVE / DELETE VILLA ====================
-      document.getElementById('save-villa-btn').addEventListener('click', async () => {
+      async function executeSaveVilla({ forceAi = false, onlyArrangePhotos = false } = {}) {
+        if (forceAi && !(await ensureAiKey(true))) return;
+
         flushI18nInputs();
-        const btn = document.getElementById('save-villa-btn');
-        btn.disabled = true;
+        const saveBtn = document.getElementById('save-villa-btn');
+        const runAiBtn = document.getElementById('run-ai-automate-btn');
+        const aiSortBtn = document.getElementById('ai-sort-photos-btn');
+        const aiChk = document.getElementById('ai-automate-on-save');
 
-        let didTranslate = false;
-        if (document.getElementById('auto-translate-on-save').checked && aiConfig.hasKey) {
-          btn.textContent = '4 Dile Çevriliyor...';
-          try {
-            didTranslate = await runAutoTranslate({ promptForKeyIfMissing: false });
-          } catch (err) {
-            toast('Çeviri uyarısı (kayda devam ediliyor): ' + err.message);
-          }
-        }
+        saveBtn.disabled = true;
+        if (runAiBtn) runAiBtn.disabled = true;
+        if (aiSortBtn) aiSortBtn.disabled = true;
 
-        // Universal stale-translation guard: if a field was edited in e.g. TR without AI translation,
-        // clear untouched older translations in other languages so stale text never overrides new edits.
-        if (!didTranslate) {
+        const wasNewVilla = !currentVilla;
+        const useAi = forceAi || Boolean(aiChk && aiChk.checked && aiConfig.hasKey);
+
+        // Universal stale-translation guard when saving manually without AI regeneration
+        if (!useAi) {
           for (const field of ['title_i18n', 'badge_feature_i18n', 'hero_card_subtitle_i18n', 'summary_i18n']) {
             const touched = editedLangsPerField[field];
             if (touched && touched.size > 0) {
@@ -1801,7 +1857,7 @@
           dossier_json: dossierDraft,
         };
 
-        btn.textContent = 'Kaydediliyor...';
+        saveBtn.textContent = 'Kaydediliyor...';
         try {
           if (currentVilla) {
             const res = await api('/api/admin/villas/' + currentVilla.id, {
@@ -1809,29 +1865,80 @@
               body: JSON.stringify(payload),
             });
             currentVilla = res.villa;
-            toast('Villa güncellendi');
           } else {
             const created = await api('/api/admin/villas', {
               method: 'POST',
               body: JSON.stringify(payload),
             });
-            toast('Villa oluşturuldu — şimdi fotoğrafları yükleyebilirsiniz');
-            await openVillaEditor(created.id);
+            currentVilla = { id: created.id, slug: created.slug };
           }
-          document.getElementById('v-slug').value = currentVilla.slug;
-          const prevLink = document.getElementById('preview-villa-link');
-          prevLink.style.display = 'inline-flex';
-          prevLink.href = SITE_PREVIEW_BASE + '/villa?s=' + encodeURIComponent(currentVilla.slug);
-          document.getElementById('v-video-url').value = currentVilla.video_url || '';
-          renderVideoManager();
-          renderPhotoManager();
+
+          if (pendingPhotoFiles.length > 0) {
+            saveBtn.textContent = 'Fotoğraflar Yükleniyor...';
+            const filesToUpload = pendingPhotoFiles.map((item) => item.file);
+            clearPendingPhotos();
+            await uploadFiles(filesToUpload);
+          }
+
+          let roughNotes = (document.getElementById('v-ai-notes').value || '').trim();
+          const hasTitle = Boolean((i18nDraft.title_i18n.TR || '').trim() || (i18nDraft.title_i18n.EN || '').trim());
+          const hasSummary = Boolean((i18nDraft.summary_i18n.TR || '').trim() || (i18nDraft.summary_i18n.EN || '').trim());
+          if (!roughNotes && (!hasTitle || !(i18nDraft.summary_i18n.EN || '').trim())) {
+            roughNotes = (i18nDraft.summary_i18n[editorLang] || i18nDraft.summary_i18n.TR || '').trim();
+          }
+
+          const shouldArrange = photosDraft.length > 0;
+          const shouldGenerateCopy =
+            !onlyArrangePhotos &&
+            (forceAi || roughNotes.length > 0 || !hasTitle || !hasSummary || (wasNewVilla && photosDraft.length > 0));
+
+          if (useAi && aiConfig.hasKey && (shouldArrange || shouldGenerateCopy)) {
+            saveBtn.textContent = 'Gemini Fotoğrafları & Metinleri Düzenliyor...';
+            try {
+              const aiRes = await api(`/api/admin/villas/${currentVilla.id}/ai-automate`, {
+                method: 'POST',
+                body: JSON.stringify({
+                  roughNotes,
+                  arrangePhotos: shouldArrange,
+                  generateCopy: shouldGenerateCopy,
+                }),
+              });
+              hydrateVillaEditorFromData(aiRes.villa);
+              document.getElementById('v-ai-notes').value = '';
+              if (aiChk) {
+                aiChk.checked = false;
+                aiChk.dataset.touched = '0';
+              }
+              const cnt = aiRes.stats?.photosAnalyzed || 0;
+              const msgParts = [];
+              if (cnt > 0) msgParts.push(`${cnt} fotoğraf kategorize edilip sıralandı`);
+              if (aiRes.stats?.updatedCopy) msgParts.push('4 dil başlık, özellikler & tek paragraf açıklama üretildi');
+              toast(msgParts.length ? 'AI Tamamlandı: ' + msgParts.join(' · ') : 'Villa AI ile güncellendi');
+            } catch (aiErr) {
+              const latest = await api('/api/admin/villas/' + currentVilla.id);
+              hydrateVillaEditorFromData(latest.villa);
+              toast('Kaydedildi ancak AI uyarısı: ' + aiErr.message);
+            }
+          } else {
+            const latest =
+              currentVilla && currentVilla.title_i18n
+                ? currentVilla
+                : (await api('/api/admin/villas/' + currentVilla.id)).villa;
+            hydrateVillaEditorFromData(latest);
+            toast(wasNewVilla ? 'Villa oluşturuldu' : 'Villa güncellendi');
+          }
         } catch (err) {
           toast('Hata: ' + err.message);
         } finally {
-          btn.disabled = false;
-          btn.textContent = 'Villayı Kaydet';
+          saveBtn.disabled = false;
+          saveBtn.textContent = 'Villayı Kaydet';
+          if (runAiBtn) runAiBtn.disabled = false;
+          if (aiSortBtn) aiSortBtn.disabled = false;
         }
-      });
+      }
+
+      document.getElementById('save-villa-btn').addEventListener('click', () => executeSaveVilla());
+      document.getElementById('run-ai-automate-btn').addEventListener('click', () => executeSaveVilla({ forceAi: true }));
 
       document.getElementById('delete-villa-btn').addEventListener('click', async () => {
         if (!currentVilla) return;
@@ -1847,17 +1954,58 @@
       function renderPhotoManager() {
         const needSave = document.getElementById('photo-need-save-note');
         const mgr = document.getElementById('photo-manager-wrap');
-        document.getElementById('photo-count-lbl').textContent = String(photosDraft.length);
+        const count = currentVilla ? photosDraft.length : pendingPhotoFiles.length;
+        document.getElementById('photo-count-lbl').textContent = String(count);
 
-        if (!currentVilla) {
-          needSave.style.display = 'block';
-          mgr.style.display = 'none';
-          return;
-        }
-        needSave.style.display = 'none';
+        needSave.style.display = currentVilla ? 'none' : 'block';
         mgr.style.display = 'block';
 
         const grid = document.getElementById('photo-grid');
+        if (!currentVilla) {
+          if (!pendingPhotoFiles.length) {
+            grid.innerHTML = '<div style="grid-column:1/-1;padding:18px;text-align:center;color:var(--muted);">Henüz fotoğraf eklenmedi. Sıralamasına bakmadan fotoğrafları veya .zip arşivini buraya bırakın (ya da Cmd+V ile yapıştırın).</div>';
+            return;
+          }
+          grid.innerHTML = pendingPhotoFiles
+            .map((item, idx) => {
+              const sizeKb = Math.max(1, Math.round((item.file.size || 0) / 1024));
+              const thumb = item.previewUrl
+                ? `<img src="${item.previewUrl}" alt="" />`
+                : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--clay);">.ZIP ARŞİVİ</div>`;
+              return `
+                <div class="photo-card">
+                  <div class="photo-img-wrap">
+                    ${thumb}
+                    <span class="photo-index-badge">#${idx + 1}</span>
+                    <span class="photo-cover-badge" style="background:var(--clay);">KUYRUKTA</span>
+                  </div>
+                  <div class="photo-body">
+                    <div class="mono" style="font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeAttr(item.file.name || '')}">
+                      ${escapeHtml(item.file.name || 'photo')} (${sizeKb} KB)
+                    </div>
+                    <div class="photo-actions">
+                      <span style="font-size:11px;color:var(--sage);">Kaydederken AI düzenler</span>
+                      <button type="button" class="btn btn-sm btn-danger" title="Kuyruktan Çıkar" data-pending-del="${idx}" style="padding:3px 7px;">×</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+
+          grid.querySelectorAll('[data-pending-del]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const i = Number(btn.getAttribute('data-pending-del'));
+              const [removed] = pendingPhotoFiles.splice(i, 1);
+              if (removed?.previewUrl) {
+                try { URL.revokeObjectURL(removed.previewUrl); } catch {}
+              }
+              renderPhotoManager();
+            });
+          });
+          return;
+        }
+
         if (!photosDraft.length) {
           grid.innerHTML = '<div style="grid-column:1/-1;padding:18px;text-align:center;color:var(--muted);">Henüz fotoğraf yüklenmedi. Yukarıdaki alana fotoğrafları veya .zip arşivini bırakın.</div>';
           return;
@@ -2038,31 +2186,66 @@
       }
 
       // Quick Bulk Sort Buttons
+      document.getElementById('ai-sort-photos-btn').addEventListener('click', async () => {
+        if (!currentVilla) {
+          if (!pendingPhotoFiles.length) return toast('Önce fotoğraf ekleyin');
+          await executeSaveVilla({ forceAi: true, onlyArrangePhotos: true });
+          return;
+        }
+        if (!photosDraft.length) return toast('Önce fotoğraf yükleyin');
+        if (!(await ensureAiKey(true))) return;
+
+        const btn = document.getElementById('ai-sort-photos-btn');
+        const orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'AI Kategorize Edip Sıralıyor...';
+        try {
+          const res = await api(`/api/admin/villas/${currentVilla.id}/ai-automate`, {
+            method: 'POST',
+            body: JSON.stringify({ arrangePhotos: true, generateCopy: false }),
+          });
+          currentVilla = res.villa;
+          photosDraft = JSON.parse(JSON.stringify(res.villa.photos || []));
+          renderPhotoManager();
+          toast(`${res.stats?.photosAnalyzed || photosDraft.length} fotoğraf AI ile kategorize edildi, kapak seçildi ve sıralandı`);
+        } catch (err) {
+          toast('AI sıralama hatası: ' + err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = orig;
+        }
+      });
+
       document.getElementById('sort-by-name-btn').addEventListener('click', async () => {
+        if (!currentVilla) return;
         photosDraft.sort((a, b) => (a.orig_name || '').localeCompare(b.orig_name || '', undefined, { numeric: true, sensitivity: 'base' }));
         await persistPhotoOrder();
         toast('Dosya adına göre (A→Z) sıralandı');
       });
 
       document.getElementById('sort-by-cat-btn').addEventListener('click', async () => {
+        if (!currentVilla) return;
         photosDraft.sort((a, b) => CAT_ORDER.indexOf(a.category) - CAT_ORDER.indexOf(b.category));
         await persistPhotoOrder();
         toast('Kategorilere göre gruplandı');
       });
 
       document.getElementById('sort-landscape-btn').addEventListener('click', async () => {
+        if (!currentVilla) return;
         photosDraft.sort((a, b) => (b.width / (b.height || 1)) - (a.width / (a.height || 1)));
         await persistPhotoOrder();
         toast('Yatay fotoğraflar öne alındı');
       });
 
       document.getElementById('sort-reverse-btn').addEventListener('click', async () => {
+        if (!currentVilla) return;
         photosDraft.reverse();
         await persistPhotoOrder();
         toast('Sıralama ters çevrildi');
       });
 
       document.getElementById('select-all-photos-btn').addEventListener('click', () => {
+        if (!currentVilla) return;
         if (selectedPhotoIds.size === photosDraft.length) {
           selectedPhotoIds.clear();
         } else {
@@ -2106,6 +2289,31 @@
       const dropzone = document.getElementById('photo-dropzone');
       const fileInput = document.getElementById('photo-file-input');
 
+      async function handleIncomingPhotoFiles(fileList) {
+        const files = Array.from(fileList || []).filter((f) => f && !isVideoFile(f));
+        if (!files.length) return;
+        const chk = document.getElementById('ai-automate-on-save');
+
+        if (!currentVilla) {
+          for (const f of files) {
+            const isZip = /\.zip$/i.test(f.name) || f.type === 'application/zip' || f.type === 'application/x-zip-compressed';
+            const previewUrl = isZip ? '' : URL.createObjectURL(f);
+            pendingPhotoFiles.push({ file: f, previewUrl, isZip });
+          }
+          if (aiConfig.hasKey && chk && chk.dataset.touched !== '1') {
+            chk.checked = true;
+          }
+          renderPhotoManager();
+          toast(`${files.length} fotoğraf kuyruğa eklendi — Villayı Kaydet dediğinizde yüklenip AI ile düzenlenecek`);
+          return;
+        }
+
+        if (aiConfig.hasKey && chk && chk.dataset.touched !== '1') {
+          chk.checked = true;
+        }
+        await uploadFiles(files);
+      }
+
       dropzone.addEventListener('click', () => fileInput.click());
       dropzone.addEventListener('dragover', (e) => {
         e.preventDefault();
@@ -2115,10 +2323,10 @@
       dropzone.addEventListener('drop', (e) => {
         e.preventDefault();
         dropzone.classList.remove('dragover');
-        if (e.dataTransfer.files?.length) uploadFiles(e.dataTransfer.files);
+        if (e.dataTransfer.files?.length) handleIncomingPhotoFiles(e.dataTransfer.files);
       });
       fileInput.addEventListener('change', () => {
-        if (fileInput.files?.length) uploadFiles(fileInput.files);
+        if (fileInput.files?.length) handleIncomingPhotoFiles(fileInput.files);
         fileInput.value = '';
       });
 
@@ -2388,32 +2596,31 @@
         if (!collectedVideos.length && !collectedImages.length) return;
 
         e.preventDefault();
-        if (!currentVilla) {
-          toast('Dosya yapıştırmak için önce "Villayı Kaydet" butonuna basın');
-          return;
-        }
 
         if (collectedVideos.length) {
-          videoDropzone.classList.add('dragover');
-          setTimeout(() => videoDropzone.classList.remove('dragover'), 400);
-          videoDropzone.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          toast('Panodan video yapıştırıldı, yükleniyor...');
-          uploadVideoFile(collectedVideos[0]);
+          if (!currentVilla) {
+            toast('Video yapıştırmak için önce "Villayı Kaydet" butonuna basın');
+          } else {
+            videoDropzone.classList.add('dragover');
+            setTimeout(() => videoDropzone.classList.remove('dragover'), 400);
+            videoDropzone.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            toast('Panodan video yapıştırıldı, yükleniyor...');
+            uploadVideoFile(collectedVideos[0]);
+          }
         }
 
         if (collectedImages.length) {
           dropzone.classList.add('dragover');
           setTimeout(() => dropzone.classList.remove('dragover'), 350);
-          toast(`Panodan ${collectedImages.length} fotoğraf yapıştırıldı, yükleniyor...`);
-          uploadFiles(collectedImages);
+          if (currentVilla) {
+            toast(`Panodan ${collectedImages.length} fotoğraf yapıştırıldı, yükleniyor...`);
+          }
+          handleIncomingPhotoFiles(collectedImages);
         }
       });
 
       // Mouse Button Clipboard Paste (Clipboard API)
       document.getElementById('paste-clipboard-btn').addEventListener('click', async () => {
-        if (!currentVilla) {
-          return toast('Önce "Villayı Kaydet" butonuna basarak villayı oluşturun');
-        }
         if (!navigator.clipboard || !navigator.clipboard.read) {
           return toast('Tarayıcınızda doğrudan Cmd+V (veya Ctrl+V) tuşlarına basarak yapıştırın');
         }
@@ -2430,8 +2637,10 @@
           if (!files.length) {
             return toast('Panoda kopyalanmış görsel bulunamadı (WhatsApp/Finder üzerinden kopyalayıp Cmd+V yapın)');
           }
-          toast(`Panodan ${files.length} fotoğraf alındı, yükleniyor...`);
-          uploadFiles(files);
+          if (currentVilla) {
+            toast(`Panodan ${files.length} fotoğraf alındı, yükleniyor...`);
+          }
+          handleIncomingPhotoFiles(files);
         } catch {
           toast('İzin verilmedi — klavyeden doğrudan Cmd+V / Ctrl+V ile yapıştırabilirsiniz');
         }

@@ -32,22 +32,24 @@ import {
 } from './media.js';
 import { DEFAULT_SETTINGS, runSeed } from './seed.js';
 import { getAiConfig, saveAiApiKey, translateVillaContent } from './translate.js';
+import { arrangeVillaPhotosWithAi, generateVillaListingWithAi, sanitizeExtraSpecs } from './ai-villa.js';
 import { startTcmbAutoRefresh, syncTcmbIntoSettings } from './tcmb.js';
 
-const AUTO_CORE_SPEC_RE =
-  /^(brüt\s*\/\s*net|brüt kullanım|kapalı kullanım|net iç|gross\s*\/\s*net|gross interior|net interior|müstakil arsa|arsa payı|arsa alanı|private land|площадь участка|مساحة الأرض|oda\s*\/\s*banyo|oda düzeni|yatak odası|banyo sayısı|bedrooms\s*\/\s*bathrooms|room layout|спальни\s*\/\s*ванные|غرف النوم|tapu durumu|title deed|титул собственности|سند الملكية|m² birim fiyat|price per m²|konum\s*\/\s*etap|bölge\s*\/\s*etap|district\s*\/\s*zone)/i;
-
-function isAutoCoreSpecRow(row: any): boolean {
-  if (!row || typeof row !== 'object') return true;
-  const labels = Object.values(row.label || {}).map((v) => String(v || '').trim());
-  const values = Object.values(row.value || {}).map((v) => String(v || '').trim());
-  if (!labels.some(Boolean) || !values.some(Boolean)) return true;
-  return labels.some((l) => l && AUTO_CORE_SPEC_RE.test(l));
-}
-
-function sanitizeExtraSpecs(specs: any): any[] {
-  if (!Array.isArray(specs)) return [];
-  return specs.filter((r) => !isAutoCoreSpecRow(r));
+function mergeExtraSpecs(existingSpecs: any, aiSpecs: any): any[] {
+  const existing = sanitizeExtraSpecs(existingSpecs);
+  const incoming = sanitizeExtraSpecs(aiSpecs);
+  if (!incoming.length) return existing;
+  const out = [...existing];
+  for (const row of incoming) {
+    const key = String(row?.label?.TR || row?.label?.EN || '').trim().toLowerCase();
+    if (!key) continue;
+    const matchIdx = out.findIndex(
+      (r) => String(r?.label?.TR || r?.label?.EN || '').trim().toLowerCase() === key
+    );
+    if (matchIdx !== -1) out[matchIdx] = row;
+    else out.push(row);
+  }
+  return out;
 }
 
 function sanitizeDossierRows(dossier: any): any[] {
@@ -483,7 +485,7 @@ async function start() {
 
   app.post('/api/admin/villas', { preHandler: requireAdmin }, async (req) => {
     const b = (req.body as any) || {};
-    const rawTitle = b.title_i18n?.TR || b.title_i18n?.EN || 'Yeni Villa';
+    const rawTitle = b.title_i18n?.TR || b.title_i18n?.EN || b.ref_code || 'Yeni Villa';
     let slug = slugify(b.slug || rawTitle);
     const exists = await query('SELECT id FROM villas WHERE slug = $1', [slug]);
     if (exists.rows.length > 0) slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
@@ -883,6 +885,116 @@ async function start() {
     } catch (err: any) {
       console.error('[translate] Failed:', err);
       return reply.code(400).send({ error: err?.message || 'Ceviri sirasinda hata olustu.' });
+    }
+  });
+
+  app.post('/api/admin/villas/:id/ai-automate', { preHandler: requireAdmin }, async (req, reply) => {
+    const base = getBaseUrl(req);
+    const id = Number((req.params as any).id);
+    const body = (req.body as any) || {};
+    const roughNotes = String(body.roughNotes || '');
+    const arrangePhotos = body.arrangePhotos !== false;
+    const generateCopy = body.generateCopy !== false;
+
+    const existingRes = await query('SELECT * FROM villas WHERE id = $1', [id]);
+    const existing = existingRes.rows[0];
+    if (!existing) return reply.code(404).send({ error: 'Villa bulunamadi' });
+
+    try {
+      const arrangeRes = arrangePhotos
+        ? await arrangeVillaPhotosWithAi(id)
+        : { photosAnalyzed: 0, coverPhotoId: null as number | null, visualFeatures: [] as string[] };
+
+      if (generateCopy) {
+        const gen = await generateVillaListingWithAi({
+          roughNotes,
+          currentVilla: existing,
+          visualFeatures: arrangeRes.visualFeatures,
+        });
+
+        const ext = gen.extracted_core;
+        const nextPrice = ext.price_usd && ext.price_usd > 0 ? ext.price_usd : Number(existing.price_usd || 0);
+        const nextGross = ext.gross_m2 && ext.gross_m2 > 0 ? ext.gross_m2 : Number(existing.gross_m2 || 0);
+        const nextNet = ext.net_m2 && ext.net_m2 > 0 ? ext.net_m2 : Number(existing.net_m2 || 0);
+        const nextLand = ext.land_m2 && ext.land_m2 > 0 ? ext.land_m2 : Number(existing.land_m2 || 0);
+        const nextBedsLabel = ext.bedrooms_label || String(existing.bedrooms_label || '').trim();
+        const nextBeds = resolveBedrooms(ext.bedrooms ?? existing.bedrooms, nextBedsLabel);
+        const nextBaths = ext.bathrooms && ext.bathrooms > 0 ? ext.bathrooms : Number(existing.bathrooms || 0);
+        const nextZone = ext.zone || String(existing.zone || '').trim();
+        const nextPool = typeof ext.has_pool === 'boolean' ? ext.has_pool : Boolean(existing.has_pool);
+        const nextCitizenship =
+          typeof ext.citizenship_eligible === 'boolean'
+            ? ext.citizenship_eligible
+            : Boolean(existing.citizenship_eligible);
+        const nextCleanFile =
+          typeof ext.clean_file_verified === 'boolean'
+            ? ext.clean_file_verified
+            : Boolean(existing.clean_file_verified);
+
+        const nextTitle = Object.keys(gen.title_i18n).length ? gen.title_i18n : existing.title_i18n;
+        const nextBadge = Object.keys(gen.badge_feature_i18n).length ? gen.badge_feature_i18n : existing.badge_feature_i18n;
+        const nextHeroSub = Object.keys(gen.hero_card_subtitle_i18n).length
+          ? gen.hero_card_subtitle_i18n
+          : existing.hero_card_subtitle_i18n;
+        const nextSummary = Object.keys(gen.summary_i18n).length ? gen.summary_i18n : existing.summary_i18n;
+        const nextSpecs = mergeExtraSpecs(existing.specs_json, gen.extra_specs);
+
+        let nextSlug = String(existing.slug || '').trim();
+        if (!nextSlug || nextSlug.startsWith('yeni-villa')) {
+          const slugBase = existing.ref_code || (nextTitle as any)?.TR || (nextTitle as any)?.EN || nextSlug;
+          let cand = slugify(String(slugBase || 'villa'));
+          const conflict = await query('SELECT id FROM villas WHERE slug = $1 AND id != $2', [cand, id]);
+          if (conflict.rows.length > 0) cand = `${cand}-${id}`;
+          nextSlug = cand;
+        }
+
+        await query(
+          `UPDATE villas SET
+            slug = $1, price_usd = $2, gross_m2 = $3, net_m2 = $4, land_m2 = $5,
+            bedrooms = $6, bedrooms_label = $7, bathrooms = $8, zone = $9,
+            has_pool = $10, citizenship_eligible = $11, clean_file_verified = $12,
+            title_i18n = $13::jsonb, badge_feature_i18n = $14::jsonb,
+            hero_card_subtitle_i18n = $15::jsonb, summary_i18n = $16::jsonb,
+            specs_json = $17::jsonb, updated_at = NOW()
+           WHERE id = $18`,
+          [
+            nextSlug,
+            nextPrice,
+            nextGross,
+            nextNet,
+            nextLand,
+            nextBeds,
+            nextBedsLabel,
+            nextBaths,
+            nextZone,
+            nextPool,
+            nextCitizenship,
+            nextCleanFile,
+            JSON.stringify(nextTitle || {}),
+            JSON.stringify(nextBadge || {}),
+            JSON.stringify(nextHeroSub || {}),
+            JSON.stringify(nextSummary || {}),
+            JSON.stringify(nextSpecs || []),
+            id,
+          ]
+        );
+      }
+
+      const updated = await query('SELECT * FROM villas WHERE id = $1', [id]);
+      const photos = await query('SELECT * FROM villa_photos WHERE villa_id = $1 ORDER BY sort_order ASC, id ASC', [id]);
+      return {
+        ok: true,
+        villa: formatVilla(base, updated.rows[0], photos.rows),
+        stats: {
+          photosAnalyzed: arrangeRes.photosAnalyzed,
+          coverPhotoId: arrangeRes.coverPhotoId,
+          visualFeatures: arrangeRes.visualFeatures,
+          updatedCopy: generateCopy,
+        },
+      };
+    } catch (err: any) {
+      console.error('[ai-automate] Failed:', err);
+      return reply.code(400).send({ error: err?.message || 'AI otomasyonu sirasinda hata olustu.' });
     }
   });
 
